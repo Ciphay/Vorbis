@@ -2,7 +2,7 @@
 
   detect(root=None) -> dict
 
-root (default: environment PC5_SYSROOT, otherwise "/") redirects all system paths to a fake
+root (default: environment VORBIS_SYSROOT, otherwise "/") redirects all system paths to a fake
 (tests/fixtures/sysroot/<system>). User and HOME always come from the environment.
 
   {"os": {"id": "bazzite"|"steamos"|"fedora"|"arch"|"ubuntu"|"debian"|"other", "name", "version",
@@ -39,7 +39,7 @@ READ_LIMIT = 256 * 1024
 
 
 def _root(root):
-    root = root or os.environ.get("PC5_SYSROOT") or "/"
+    root = root or os.environ.get("VORBIS_SYSROOT") or "/"
     return os.path.realpath(root)
 
 

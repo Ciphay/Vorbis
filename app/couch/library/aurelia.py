@@ -6,7 +6,7 @@ installed Steam client is not detected or read any more.
 
 Entries: the same as steam.load (Entry id="steam:<appid>", badge "STEAM", same keys in detail),
 so that launch, covers, FSR and backups work without change. What Aurelia does not report
-(last played) comes from pc5's own history (index.record_play); covers come from the Steam cache, if
+(last played) comes from Vorbis's own history (index.record_play); covers come from the Steam cache, if
 it exists, otherwise from art.py by app number.
 """
 from __future__ import annotations

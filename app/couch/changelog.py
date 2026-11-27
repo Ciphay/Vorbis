@@ -3,7 +3,7 @@ Especially for new updates.").
 
 Zwei Quellen:
   CHANGELOG.md   German, sections "## X.Y.Z (YYYY-MM-DD)" and "## Nächste Fassung" (not yet released).
-                 In the package it lies next to VERSION (tools/make-dist: packaging/ is the root of the package, pc5_install
+                 In the package it lies next to VERSION (tools/make-dist: packaging/ is the root of the package, vorbis_install
                  copies everything from MANIFEST.sha256), since E133 also in builds from tools/install-release; in the
                  working folder under packaging/.
   Release note  text of the GitHub release, which selfupdate gets anyway when it looks for updates (<state>/selfupdate.json,

@@ -232,7 +232,7 @@ body[data-role="overlay"] .menu { background: var(--c-menu-solid); }
   font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text); text-shadow: var(--shadow-text); }
 .ov-web-hint { display: flex; align-items: center; gap: 1rem; }
 .ov-web-hint .ic { font-size: 3.2rem; }
-/* pc5 focus ring around the small window: the ::after of .is-focus (base.css), outward with the normal ring gap */
+/* vorbis focus ring around the small window: the ::after of .is-focus (base.css), outward with the normal ring gap */
 .ov-web-frame { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 22px; }
 /* The ring is that of .is-focus::after (base.css), with its own rule: nav.js removes .is-focus from everything that is not its focus */
 .ov-web-frame::after {

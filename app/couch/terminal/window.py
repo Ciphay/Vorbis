@@ -3,7 +3,7 @@
 The page (page/term.html, term.js) draws the terminal, the start selection, the command menu and
 the input field; this window runs the pseudo-terminal (session.Pty) and passes bytes through:
     page -> window   {t:"ready"|"run"|"in"|"size"|"stop"|"quit"|"font", …} (JSON, message channel "term")
-    window -> page   pc5.recv({t:"init"|"out"|"started"|"exited", …})
+    window -> page   vorbis.recv({t:"init"|"out"|"started"|"exited", …})
 Output of the program goes collected (every FLUSH_MS) and base64-encoded to the page; xterm.js
 reassembles UTF-8 correctly across chunk boundaries too.
 
@@ -132,7 +132,7 @@ class Terminal:
 
     # ------------------------------------------------------------------ Seite
     def send(self, msg: dict) -> None:
-        js = "window.pc5&&pc5.recv(%s)" % json.dumps(msg, ensure_ascii=False)
+        js = "window.vorbis&&vorbis.recv(%s)" % json.dumps(msg, ensure_ascii=False)
         self.view.evaluate_javascript(js, -1, None, None, None, None)
 
     def on_policy(self, view, decision, kind) -> bool:

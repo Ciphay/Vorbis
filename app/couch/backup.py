@@ -87,7 +87,7 @@ RANGES: dict[str, tuple] = {
 }
 # … and choices
 CHOICES: dict[str, tuple] = {
-    "ui.scale": (1.0, 1.1, 1.2), "audio.ui_pack": ("couch", "pc5"), "saves.keep": (5, 10, 20),
+    "ui.scale": (1.0, 1.1, 1.2), "audio.ui_pack": ("couch", "vorbis"), "saves.keep": (5, 10, 20),
     "browser.app": ("couch", "chrome"), "input.capture_button": ("ps-create", "create"),
     "display.game_resolution": ("native", "1440p", "1080p"),
     "display.scaling_filter": ("linear", "nearest", "fsr", "nis"),

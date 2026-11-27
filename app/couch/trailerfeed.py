@@ -22,7 +22,7 @@ Steam delivers picture and sound separately. Kinds per key:
     audio.m4a   sound only (game music without picture)
     av.mp4      picture and sound in one file (two tracks, pieces interleaved by time): sound matches picture without alignment
 Games whose folder belongs to the console (marker, installer/trash.open_own_dir) get the trailer at the same time as a
-file in <game folder>/.pc5-trailer/ (size limit; goes to the trash with the folder on uninstall);
+file in <game folder>/.vorbis-trailer/ (size limit; goes to the trash with the folder on uninstall);
 after that the file plays. Everything else is only streamed (2026-10-27).
 
 Time limits: FETCH_TIMEOUT_S per fetch, STREAM_LIMIT_S per stream above the length of the trailer; at most STREAMS
@@ -58,7 +58,7 @@ STREAM_LIMIT_S = 120.0                  # stream ends at the latest length + thi
 STREAMS = 4                             # streams at once (background, store, old ones that are just ending)
 PLAY_SLACK_S = 30.0                     # hang protection: for this long after the estimated end a trailer still counts as running
 TOKENS = 64
-FOLDER = ".pc5-trailer"
+FOLDER = ".vorbis-trailer"
 FILES = {"video": "video.mp4", "audio": "audio.m4a", "av": "av.mp4"}
 CTYPES = {"video": "video/mp4", "audio": "audio/mp4", "av": "video/mp4"}
 KEY_RE = re.compile(r"^[0-9]{1,10}-[0-9a-f]{12}-[0-9]{2,4}$")
@@ -251,7 +251,7 @@ def fetch(url: str, timeout: float = FETCH_TIMEOUT_S, limit: int = SEGMENT_MAX) 
 
 # ====================================================================== own game folder
 class OwnDir:
-    """<game folder>/.pc5-trailer of an own game, via descriptors (never across a path).
+    """<game folder>/.vorbis-trailer of an own game, via descriptors (never across a path).
     open_dir() returns the descriptor of the checked game folder (installer/trash.open_own_dir)."""
 
     def __init__(self, open_dir: Callable[[], int], label: str = ""):

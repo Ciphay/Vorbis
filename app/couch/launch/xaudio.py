@@ -76,7 +76,7 @@ def place(game_dir: str, data_dir: str, fetch=_download) -> str:
         return "missing"
     if os.path.lexists(target):
         return "present" if os.path.isfile(target) and _digest(target) == _digest(source) else "foreign"
-    tmp = target + ".pc5-neu"
+    tmp = target + ".vorbis-neu"
     with open(source, "rb") as src, open(tmp, "wb") as dst:
         dst.write(src.read())
     os.replace(tmp, target)

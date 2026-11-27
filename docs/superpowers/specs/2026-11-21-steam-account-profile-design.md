@@ -1,6 +1,6 @@
 # Connected accounts › Steam: profile page, achievements ribbon, sign-in modal
 
-Date: 2026-11-21 · Project: Vorbis OS (pc5-0.5.1) · Status: awaiting approval
+Date: 2026-11-21 · Project: Vorbis OS (0.5.1) · Status: awaiting approval
 
 ## Intent and why
 

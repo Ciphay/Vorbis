@@ -655,7 +655,7 @@ class ProtonJobs:
         """Fast (listdir only): {installed, damaged, job} for the row under Updates."""
         compat = self.compat_dir()
         try:
-            names = [n for n in os.listdir(compat) if not n.startswith(".") and not n.startswith("pc5-")
+            names = [n for n in os.listdir(compat) if not n.startswith(".") and not n.startswith("vorbis-")
                      and os.path.isfile(os.path.join(compat, n, "proton"))] if compat else []
         except OSError:
             names = []

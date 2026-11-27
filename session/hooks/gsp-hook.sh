@@ -1,11 +1,11 @@
-# pc5-launcher-hook v1 – gsp-hook.sh (E104 b, Blueprint 2.2): hook for systems with gamescope-session-plus
+# vorbis-launcher-hook v1 – gsp-hook.sh (E104 b, Blueprint 2.2): hook for systems with gamescope-session-plus
 # (Bazzite, ChimeraOS, Nobara …). install.sh puts a fixed copy at ~/.local/share/couch/hook/gsp-hook.sh
 # (replacing it only after a passing bash -n) and appends this block to ~/.config/gamescope-session-plus/sessions.d/<client>
 # or creates the file with exactly this block:
 #
-#   # >>> pc5-launcher >>> (created by install.sh, removed by uninstall.sh; do not edit by hand)
+#   # >>> vorbis-launcher >>> (created by install.sh, removed by uninstall.sh; do not edit by hand)
 #   [ -r "${HOME:-/nonexistent}/.local/share/couch/hook/gsp-hook.sh" ] && . "${HOME}/.local/share/couch/hook/gsp-hook.sh"
-#   # <<< pc5-launcher <<<
+#   # <<< vorbis-launcher <<<
 #
 # Content-wise session/sessions.d-steam, but without OUTPUT_CONNECTOR (the connector stays as the system
 # chooses it) and with COUCH_PLATFORM=gsp. gamescope-session-plus reads the file via "." under "set -a", after
@@ -86,7 +86,7 @@ _couch_gsp_hook() {
                 && grep -qv '^gamescope failed' "$tracker" 2>/dev/null \
                 && mkdir -p "$state" 2>/dev/null \
                 && printf '%s\n%s\n' "${COUCH_SESSION_RELEASE:-}" "$(date '+%F %T' 2>/dev/null) fünf kurze Sitzungen" 2>/dev/null >"$state/fuse-launcher"; then
-                echo "pc5-launcher: fünf kurze Sitzungen, Sicherung fuse-launcher gesetzt; die nächste Sitzung startet reines Steam" >&2
+                echo "vorbis-launcher: fünf kurze Sitzungen, Sicherung fuse-launcher gesetzt; die nächste Sitzung startet reines Steam" >&2
                 return 0
             fi
             _couch_stock_short_session_recover

@@ -7,8 +7,8 @@ Every item runs in its own "python3 -I -c ...": a crash of gi or of a C extensio
 that item, not the checker. Nothing is installed, nothing is written, no network.
 
 Return value 0 = all required parts present, 1 = at least one required part missing, 2 = wrong invocation.
-For installer tests: PC5_DEPCHECK=<file.json> returns the contents of that file as the result
-(return value from its "ok"). PC5_SYSROOT only switches the system detection (package names) to a dummy.
+For installer tests: VORBIS_DEPCHECK=<file.json> returns the contents of that file as the result
+(return value from its "ok"). VORBIS_SYSROOT only switches the system detection (package names) to a dummy.
 """
 import concurrent.futures
 import importlib.util
@@ -164,7 +164,7 @@ def _child_env():
     # Gtk would otherwise create ~/.cache (empty, but new): a cache location that does not exist, and nothing is left behind.
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
     env.setdefault("PATH", os.defpath)
-    env["XDG_CACHE_HOME"] = "/nonexistent/pc5-depcheck"
+    env["XDG_CACHE_HOME"] = "/nonexistent/vorbis-depcheck"
     return env
 
 
@@ -249,12 +249,12 @@ def check():
 
 
 def load_fake(path):
-    """Result from PC5_DEPCHECK (dummy for tests). If something is missing, it counts as failed."""
+    """Result from VORBIS_DEPCHECK (dummy for tests). If something is missing, it counts as failed."""
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
     except (OSError, ValueError) as e:
-        return {"ok": False, "items": [], "missing_required": ["PC5_DEPCHECK unreadable: %s" % e],
+        return {"ok": False, "items": [], "missing_required": ["VORBIS_DEPCHECK unreadable: %s" % e],
                 "missing_optional": [], "packages": "", "note": "", "note_en": ""}
     if not isinstance(data, dict):
         data = {}
@@ -317,7 +317,7 @@ def main(argv):
     if any(a not in ("--json",) for a in args):
         sys.stderr.write("%s: couch-home --check [--json]\n" % ("Usage" if lang() == "en" else "Usage"))
         return 2
-    fake = os.environ.get("PC5_DEPCHECK")
+    fake = os.environ.get("VORBIS_DEPCHECK")
     result = load_fake(fake) if fake else check()
     try:
         sys.stdout.reconfigure(errors="replace")

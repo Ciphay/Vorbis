@@ -28,7 +28,7 @@ Language of the data follows the UI (i18n.language: german | english). Steam new
 language; they come the way the publisher writes them.
 
 Trailer (E132): the service fetches the pieces itself and passes them on as a stream. Only for own games (entry
-local:…, folder with marker, installer/trash.open_own_dir) it also writes a file to <game folder>/.pc5-trailer
+local:…, folder with marker, installer/trash.open_own_dir) it also writes a file to <game folder>/.vorbis-trailer
 (afterwards the file plays); Steam, Lutris and all other folders it never touches. Hang protection: if the Home
 page reloads because it no longer beat or crashed while a trailer was running or could still be running (start of the stream until
 length + 30 s, trailerfeed.Feed.active; ui.on_page_reset), there is no trailer for this

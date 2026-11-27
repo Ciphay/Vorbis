@@ -1,15 +1,15 @@
-"""pc5_install.py – core of install.sh and uninstall.sh of Vorbis OS (E104 b, blueprint 7.3). Standard
+"""vorbis_install.py – core of install.sh and uninstall.sh of Vorbis OS (E104 b, blueprint 7.3). Standard
 library only, Python 3.10 or newer.
 
-  pc5_install.py install   [--yes] [--hook|--no-hook] [--dry-run] [--no-network] [--status] [--rollback] [--adopt]
-  pc5_install.py uninstall [--yes] [--purge-data] [--dry-run]
-  pc5_install.py status | rollback
+  vorbis_install.py install   [--yes] [--hook|--no-hook] [--dry-run] [--no-network] [--status] [--rollback] [--adopt]
+  vorbis_install.py uninstall [--yes] [--purge-data] [--dry-run]
+  vorbis_install.py status | rollback
 
 Works at user level only, under $HOME. Never calls sudo, pkexec, su, steamos-readonly, pacman, rpm-ostree,
 ujust, dnf or apt, never "flatpak --system", and never asks for a password. System commands go only through
-PATH (never absolute paths) so that stubs take effect in tests; with PC5_DRY_SYSTEM=1 they are only logged
-(output and PC5_DRY_LOG=<file>). For tests there are also: PC5_SYSROOT (system detection against a mock
-tree) and PC5_DEPCHECK (result of couch-home --check read from a file).
+PATH (never absolute paths) so that stubs take effect in tests; with VORBIS_DRY_SYSTEM=1 they are only logged
+(output and VORBIS_DRY_LOG=<file>). For tests there are also: VORBIS_SYSROOT (system detection against a mock
+tree) and VORBIS_DEPCHECK (result of couch-home --check read from a file).
 
 Locations as in the core (app/couch/paths.py) and in the supervisor: ~/.local/share/couch (releases
 releases/<v>-<time> with marker .couch-release, links current and previous, hook/, install-manifest.json),
@@ -38,17 +38,17 @@ PACKAGE = os.path.dirname(HERE)
 RELEASE_MARK = ".couch-release"          # same marker as tools/install-release
 MANIFEST_FORMAT = 1
 KEEP_NEWEST = 2                           # besides current and previous, the two newest are kept
-HOOK_LINE = re.compile(r"pc5-launcher-hook v(\d+)")
+HOOK_LINE = re.compile(r"vorbis-launcher-hook v(\d+)")
 VERSION_OK = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,40}")
-BLOCK_START = "# >>> pc5-launcher >>>"
-BLOCK_END = "# <<< pc5-launcher <<<"
+BLOCK_START = "# >>> vorbis-launcher >>>"
+BLOCK_END = "# <<< vorbis-launcher <<<"
 BLOCK = (BLOCK_START + " (angelegt von install.sh, entfernt von uninstall.sh; nicht von Hand ändern)\n"
          '[ -r "${HOME:-/nonexistent}/.local/share/couch/hook/gsp-hook.sh" ] && '
          '. "${HOME}/.local/share/couch/hook/gsp-hook.sh"\n'
          + BLOCK_END + "\n")
 LEGACY_MARK = "_couch_entry"             # hook from session/sessions.d-steam (tools/install-release, development machine)
-DESKTOP = ("pc5-launcher-off.desktop", "pc5-launcher-on.desktop", "pc5-launcher-status.desktop",
-           "pc5-launcher-uninstall.desktop")
+DESKTOP = ("vorbis-launcher-off.desktop", "vorbis-launcher-on.desktop", "vorbis-launcher-status.desktop",
+           "vorbis-launcher-uninstall.desktop")
 # These commands do not exist for the installer (blueprint 7.3, SAFETY 13). Only here as a guard against a bug.
 FORBIDDEN = frozenset(("sudo", "pkexec", "su", "doas", "steamos-readonly", "pacman", "rpm-ostree", "ujust",
                        "dnf", "apt", "apt-get", "passwd"))
@@ -319,10 +319,10 @@ class Places:
         self.xdg_data = xd if os.path.isabs(xd) else os.path.join(h, ".local", "share")
         self.sessions_d = os.path.join(self.xdg_config, "gamescope-session-plus", "sessions.d")
         self.dropin = os.path.join(self.xdg_config, "systemd", "user", "steam-launcher.service.d",
-                                   "50-pc5-launcher.conf")
+                                   "50-vorbis-launcher.conf")
         self.apps = os.path.join(self.xdg_data, "applications")
         self.wireplumber = os.path.join(self.xdg_config, "wireplumber", "wireplumber.conf.d",
-                                        "90-pc5-controller-audio.conf")
+                                        "90-vorbis-controller-audio.conf")
         self.trash = os.path.join(self.xdg_data, "Trash")
 
     def rel(self, path):
@@ -378,7 +378,7 @@ def hook_version(text):
 
 def write_atomic(path, data, mode=0o644):
     """Via a neighbouring file and rename; never half-written. Permissions exactly mode."""
-    tmp = "%s.pc5-new.%d" % (path, os.getpid())
+    tmp = "%s.vorbis-new.%d" % (path, os.getpid())
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(fd, "wb") as f:
@@ -394,7 +394,7 @@ def write_atomic(path, data, mode=0o644):
 
 
 def link_atomic(link, target):
-    tmp = "%s.pc5-new.%d" % (link, os.getpid())
+    tmp = "%s.vorbis-new.%d" % (link, os.getpid())
     if os.path.lexists(tmp):
         os.unlink(tmp)
     os.symlink(target, tmp)
@@ -478,13 +478,13 @@ def run_check(argv, timeout=120, env=None):
 
 
 def system(argv):
-    """The one way for system commands: only via PATH, never a forbidden one, with PC5_DRY_SYSTEM=1 only noted."""
+    """The one way for system commands: only via PATH, never a forbidden one, with VORBIS_DRY_SYSTEM=1 only noted."""
     if "/" in argv[0] or argv[0] in FORBIDDEN:
         raise Failure(tr("unerlaubter Befehl: %s", "command not allowed: %s") % shlex.join(argv))
     line = shlex.join(argv)
-    if os.environ.get("PC5_DRY_SYSTEM") == "1":
+    if os.environ.get("VORBIS_DRY_SYSTEM") == "1":
         say(t("system_cmd", line))
-        log = os.environ.get("PC5_DRY_LOG")
+        log = os.environ.get("VORBIS_DRY_LOG")
         if log:
             with open(log, "a", encoding="utf-8") as f:
                 f.write(line + "\n")
@@ -871,7 +871,7 @@ def place_release(p, pkg, version, manifest):
 # ----------------------------------------------------------------------------- Hooks and entries
 def install_own_file(p, manifest, path, data, kind, mode=0o644, check_bash=False):
     """Create or replace our own file. Only a file that is still exactly ours is replaced (sha256 in the
-    manifest); hook files (hook, dropin) only if the marker line (pc5-launcher-hook vN) changes in the process.
+    manifest); hook files (hook, dropin) only if the marker line (vorbis-launcher-hook vN) changes in the process.
     Files changed by the user, or foreign files, are kept. Returns: "created", "replaced", "same", "kept-user",
     "kept-version"."""
     rel = p.rel(path)
@@ -892,7 +892,7 @@ def install_own_file(p, manifest, path, data, kind, mode=0o644, check_bash=False
     makedirs_noted(os.path.dirname(path), made)
     note_dirs(manifest, p, made)
     if check_bash:
-        tmp = path + ".pc5-check"
+        tmp = path + ".vorbis-check"
         write_atomic(tmp, data, mode)
         ok, out = run_check(["bash", "-n", tmp], timeout=30)
         if not ok:
@@ -980,8 +980,8 @@ def hook_steamos(p, manifest, release):
 
 
 def desktop_entries(p, manifest, release):
-    ctl = os.path.join(p.hook, "pc5-launcher-ctl")
-    install_own_file(p, manifest, ctl, read_bytes(os.path.join(release, "installer", "pc5-launcher-ctl")), "ctl",
+    ctl = os.path.join(p.hook, "vorbis-launcher-ctl")
+    install_own_file(p, manifest, ctl, read_bytes(os.path.join(release, "installer", "vorbis-launcher-ctl")), "ctl",
                      mode=0o755, check_bash=True)
     # Desktop Entry Spec: argument in "…", with \\ " ` $ backslash-escaped inside, % as %%
     quoted = '"%s"' % ctl.replace("\\", "\\\\").replace('"', '\\"').replace("`", "\\`").replace("$", "\\$") \
@@ -1017,7 +1017,7 @@ def hook_allowed(info, check):
 # ----------------------------------------------------------------------------- Commands
 def describe(info):
     try:
-        label = load_module("_pc5_sysdetect", os.path.join(PACKAGE, "app", "couch", "sysdetect.py")).label(info)
+        label = load_module("_vorbis_sysdetect", os.path.join(PACKAGE, "app", "couch", "sysdetect.py")).label(info)
     except (Failure, OSError, AttributeError):
         label = info["os"].get("name", "Linux")
     say(t("system", label))
@@ -1051,8 +1051,8 @@ def show_check(check, why):
 
 
 def detect(pkg):
-    sysdetect = load_module("_pc5_sysdetect", os.path.join(pkg, "app", "couch", "sysdetect.py"))
-    return sysdetect.detect(os.environ.get("PC5_SYSROOT") or None)
+    sysdetect = load_module("_vorbis_sysdetect", os.path.join(pkg, "app", "couch", "sysdetect.py"))
+    return sysdetect.detect(os.environ.get("VORBIS_SYSROOT") or None)
 
 
 def cmd_install(opts):

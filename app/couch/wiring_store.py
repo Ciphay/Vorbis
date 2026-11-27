@@ -308,7 +308,7 @@ def extend(wiring: Any) -> None:
             return {"ok": False, "needsLibrary": True, "title": str((params or {}).get("title") or ""),
                     "libraries": [{k: c[k] for k in ("path", "free_gb", "label")} for c in choices]}
         acct_data = get_account()
-        # With Aurelia, ownership comes from Aurelia's list, not from the pc5 browser's cookies
+        # With Aurelia, ownership comes from Aurelia's list, not from the Vorbis browser's cookies
         owned = aurelia_downloads.owned_ids() if via_aurelia else set()
         if via_aurelia and owned:
             acct_data = dict(acct_data, owned=owned, error=None)

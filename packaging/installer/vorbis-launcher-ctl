@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# pc5-launcher-ctl – control script for the Vorbis OS desktop entries (E104 b, Blueprint 7.3):
+# vorbis-launcher-ctl – control script for the Vorbis OS desktop entries (E104 b, Blueprint 7.3):
 #
-#   pc5-launcher-ctl off         Kill switch on: the next game mode start uses plain Steam
-#   pc5-launcher-ctl on          Kill switch off and reset safeguards (couch-session --reset)
-#   pc5-launcher-ctl status      Show state (couch-session --status, installation)
-#   pc5-launcher-ctl uninstall   uninstall.sh of the hooked-in version
+#   vorbis-launcher-ctl off         Kill switch on: the next game mode start uses plain Steam
+#   vorbis-launcher-ctl on          Kill switch off and reset safeguards (couch-session --reset)
+#   vorbis-launcher-ctl status      Show state (couch-session --status, installation)
+#   vorbis-launcher-ctl uninstall   uninstall.sh of the hooked-in version
 #
 # Lives as a fixed copy under ~/.local/share/couch/hook/ (install.sh). Never sudo, never a password.
 set -u
 home="${HOME:-}"
-[[ -n "$home" ]] || { echo "pc5-launcher-ctl: HOME fehlt" >&2; exit 1; }
+[[ -n "$home" ]] || { echo "vorbis-launcher-ctl: HOME fehlt" >&2; exit 1; }
 data="$home/.local/share/couch"
 switch="$home/.config/couch/disabled"
 entry="$data/current/session/couch-session"
@@ -56,8 +56,8 @@ case "${1:-}" in
     if [[ -x "$entry" ]]; then out="$("$entry" --status 2>&1)"; else out="couch-session fehlt: $entry"; fi
     echo "$out"
     echo
-    if [[ -f "$data/current/installer/pc5_install.py" ]]; then
-      python3 -I "$data/current/installer/pc5_install.py" status
+    if [[ -f "$data/current/installer/vorbis_install.py" ]]; then
+      python3 -I "$data/current/installer/vorbis_install.py" status
     fi
     if [[ ! -t 1 ]]; then
       # without a terminal (desktop without console): the essentials as a notification
@@ -77,7 +77,7 @@ case "${1:-}" in
     pause
     exit 1 ;;
   *)
-    if [[ $pt == 1 ]]; then echo "Uso: pc5-launcher-ctl off|on|status|uninstall" >&2
-    else echo "Aufruf: pc5-launcher-ctl off|on|status|uninstall" >&2; fi
+    if [[ $pt == 1 ]]; then echo "Uso: vorbis-launcher-ctl off|on|status|uninstall" >&2
+    else echo "Aufruf: vorbis-launcher-ctl off|on|status|uninstall" >&2; fi
     exit 2 ;;
 esac

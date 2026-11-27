@@ -18,10 +18,10 @@ import urllib.parse
 import urllib.request
 
 USERDATA = "https://store.steampowered.com/dynamicstore/userdata/"
-# After the sign-in Steam redirects to redir; the browser recognizes the marker pc5=angemeldet ("logged in") and
+# After the sign-in Steam redirects to redir; the browser recognizes the marker vorbis=angemeldet ("logged in") and
 # closes itself (back to the Store)
-LOGIN = "https://store.steampowered.com/login/?redir=account%2F%3Fpc5%3Dangemeldet&redir_ssl=1"
-LOGIN_DONE = "pc5=angemeldet"
+LOGIN = "https://store.steampowered.com/login/?redir=account%2F%3Fvorbis%3Dangemeldet&redir_ssl=1"
+LOGIN_DONE = "vorbis=angemeldet"
 HOSTS = ("store.steampowered.com", ".store.steampowered.com", "steampowered.com", ".steampowered.com")
 NAMES = ("steamLoginSecure", "sessionid", "browserid", "steamCountry")
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) VorbisOS"

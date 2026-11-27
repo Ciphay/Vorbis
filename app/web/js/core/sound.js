@@ -1,5 +1,5 @@
 // UI sounds through Web Audio. The files live in web/sounds/ (purely synthetic,
-// see sounds/make-sounds.sh) and as a sound pack in web/sounds/<pack>/ (E58: "pc5", a copy from
+// see sounds/make-sounds.sh) and as a sound pack in web/sounds/<pack>/ (E58: "vorbis", a copy from
 // a Decky pack ("Vorbis OS Sounds"); setting audio.ui_pack, arrives as state.ui.soundPack). If the pack lacks a
 // sound, our own one is used; if its folder is missing (E104: never in the package), all our own sounds are used. Rules per 07 section 7:
 // - while a direction is held: at most every 60 ms and 6 dB quieter,
@@ -18,7 +18,7 @@ export const SOUND_NAMES = [
 // intro is skipped the sound fades out in 250 ms). "intro": start animation (E103, components/intro.js)
 export const LONG_SOUNDS = ["intro"];
 // Which sounds a pack provides (so the page never asks for a file that does not exist)
-const PACKS = { pc5: SOUND_NAMES.filter((n) => n !== "error") };
+const PACKS = { vorbis: SOUND_NAMES.filter((n) => n !== "error") };
 // packs whose files are missing here (E104). The core then already reports "couch" (settings/audio.ui_pack);
 // if the state nevertheless names a missing pack (fake, stale state), the page notices at the first
 // missing sound and uses our own from then on
@@ -87,7 +87,7 @@ function snooze() {
   sleepTimer = setTimeout(() => { if (ctx && ctx.state === "running") ctx.suspend().catch(() => {}); }, SLEEP_MS);
 }
 
-// "" = our own sounds ("couch", also with a missing or unknown value; until E104 this was "pc5")
+// "" = our own sounds ("couch", also with a missing or unknown value; until E104 this was "vorbis")
 function currentPack() {
   const p = (store.state.ui || {}).soundPack;
   return PACKS[p] && !missingPacks.has(p) ? p : "";

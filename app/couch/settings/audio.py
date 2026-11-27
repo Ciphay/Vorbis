@@ -37,11 +37,11 @@ log = logging.getLogger("couch.settings.audio")
 
 UI_SOUNDS_DEFAULT = True          # like config.DEFAULTS["audio.ui_sounds"]
 UI_VOLUME_DEFAULT = 60            # percent; stored as a fraction 0.6 (config.DEFAULTS["audio.ui_volume"])
-# Sound packs of the UI (E58). "pc5": copy from a Decky package in web/sounds/pc5; it lacks
+# Sound packs of the UI (E58). "vorbis": copy from a Decky package in web/sounds/vorbis; it lacks
 # only the error tone, for which the own one applies. If the folder is missing (other machines, the package never, E104),
 # it is not offered and "couch" applies.
-UI_PACKS = (("pc5", "Vorbis OS Sounds"), ("couch", "Custom sounds"))   # named that way (request 2026-10-18); no brand names (blueprint, language)
-UI_PACK_DEFAULT = "couch"         # E104: like config.DEFAULTS["audio.ui_pack"] (until 2026-10-24 "pc5")
+UI_PACKS = (("vorbis", "Vorbis OS Sounds"), ("couch", "Custom sounds"))   # named that way (request 2026-10-18); no brand names (blueprint, language)
+UI_PACK_DEFAULT = "couch"         # E104: like config.DEFAULTS["audio.ui_pack"] (until 2026-10-24 "vorbis")
 
 
 def ui_packs() -> list:
@@ -86,7 +86,7 @@ TEST_LEFT = "/usr/share/sounds/alsa/Front_Left.wav"
 TEST_RIGHT = "/usr/share/sounds/alsa/Front_Right.wav"
 _EVENT = re.compile(r"Event '(\w+)' on ([\w-]+) #(\d+)")
 CONTROLLER_MIC_LABEL = "Controller microphone"
-CONTROLLER_RULE_NAME = "90-pc5-controller-audio.conf"
+CONTROLLER_RULE_NAME = "90-vorbis-controller-audio.conf"
 CONTROLLER_RULE = """# Vorbis OS: controller sound output off (speakers and vibration over sound). Over USB or a
 # dongle, games otherwise send the vibration there as sound; Silent Hill Townfall crashed in
 # XAudio2 because of it (2026-10-20). The controller's microphone stays. Switch: Settings › Sound.
@@ -744,7 +744,7 @@ class AudioArea:
             self.deps.config.set("audio.ui_volume", _clamp(value) / 100)
             return None
         if row_id == "audio.ui_pack":
-            if value not in dict(ui_packs()):        # also "pc5" without its folder (E104)
+            if value not in dict(ui_packs()):        # also "vorbis" without its folder (E104)
                 raise SettingsError("This sound pack doesn't exist.")
             self.deps.config.set("audio.ui_pack", value)
             return None

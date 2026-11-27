@@ -215,7 +215,7 @@ def os_release(root: str = "/") -> dict:
 
 def system_info(sys_root: str | None = None) -> dict:
     """{id, label, variant, supported, note, version, device} from sysdetect (part P2), otherwise from os-release.
-    sys_root None: as sysdetect (PC5_SYSROOT, otherwise /)."""
+    sys_root None: as sysdetect (VORBIS_SYSROOT, otherwise /)."""
     info: dict = {}
     label = ""
     try:

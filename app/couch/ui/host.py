@@ -80,21 +80,21 @@ window.couch-overlay, window.couch-overlay > * { background: transparent; box-sh
 # fields, Cross activates, the core opens the keyboard for text fields. Runs in the page's document, without depending on it.
 WEB_JS = r"""
 (function () {
-  if (window.__pc5) return;
+  if (window.__vorbis) return;
   var SEL = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[tabindex]:not([tabindex="-1"]),[onclick]';
   var cur = null;
-  // O anel de foco do pc5 (base.css .is-focus::after): gradiente cônico girando, anel fino com folga. Um elemento só,
+  // O anel de foco do vorbis (base.css .is-focus::after): gradiente cônico girando, anel fino com folga. Um elemento só,
   // que segue o foco; sem o azul de antes.
   var style = document.createElement('style');
-  style.textContent = '@property --pc5a{syntax:"<angle>";inherits:false;initial-value:0deg}' +
-    '@keyframes pc5turn{to{--pc5a:360deg}}' +
-    '#__pc5ring{position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;padding:3px;opacity:0;transition:opacity .18s ease-out;' +
-    'background:conic-gradient(from var(--pc5a),#f2ddd2,#a9abc4,#ffffff,#a9abc4,#f2ddd2);' +
+  style.textContent = '@property --vorbisa{syntax:"<angle>";inherits:false;initial-value:0deg}' +
+    '@keyframes vorbisturn{to{--vorbisa:360deg}}' +
+    '#__vorbisring{position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;padding:3px;opacity:0;transition:opacity .18s ease-out;' +
+    'background:conic-gradient(from var(--vorbisa),#f2ddd2,#a9abc4,#ffffff,#a9abc4,#f2ddd2);' +
     '-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;' +
-    'mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:pc5turn 4s linear infinite}';
+    'mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:vorbisturn 4s linear infinite}';
   (document.head || document.documentElement).appendChild(style);
   var ring = document.createElement('div');
-  ring.id = '__pc5ring';
+  ring.id = '__vorbisring';
   (document.body || document.documentElement).appendChild(ring);
   function follow() {
     if (cur && document.contains(cur)) {
@@ -161,7 +161,7 @@ WEB_JS = r"""
     if (setter && setter.set) setter.set.call(cur, v); else cur.value = v;
     cur.dispatchEvent(new Event('input', { bubbles: true })); cur.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  window.__pc5 = { move: move, activate: activate, setText: setText, scroll: function (dy) { window.scrollBy(0, dy); } };
+  window.__vorbis = { move: move, activate: activate, setText: setText, scroll: function (dy) { window.scrollBy(0, dy); } };
 })();
 """
 
@@ -363,7 +363,7 @@ class UiHost:
 
     # ================================================================ Small web window (pages and purchases of the game)
     def _mini_session(self) -> WebKit.NetworkSession:
-        """The pc5 browser session (same cookies: the Steam login is valid here). Outside it, a throwaway session."""
+        """The Vorbis browser session (same cookies: the Steam login is valid here). Outside it, a throwaway session."""
         if self._mini_net is None:
             try:
                 data, cache = os.path.join(paths.data_dir(), "browser"), os.path.join(paths.cache_dir(), "browser")
@@ -519,7 +519,7 @@ class UiHost:
         return self._mini_view is not None
 
     def web_call(self, expr: str, callback: Callable[[Any], None] | None = None) -> None:
-        """Runs an expression of the page (window.__pc5…) and returns the result as JSON (or None)."""
+        """Runs an expression of the page (window.__vorbis…) and returns the result as JSON (or None)."""
         view = self._mini_view
         if view is None:
             if callback:

@@ -1191,7 +1191,7 @@
  "PC game (Linux)": "PC-Spiel (Linux)",
  "PC game (Windows)": "PC-Spiel (Windows)",
  "PC's input": "Eingang des PCs",
- "PC5_DEPCHECK unreadable: %s": "PC5_DEPCHECK unlesbar: %s",
+ "VORBIS_DEPCHECK unreadable: %s": "VORBIS_DEPCHECK unlesbar: %s",
  "PS consoles": "PS-Konsolen",
  "Package names on this system (for reference only): ": "Paketnamen auf diesem System (nur als Hinweis): ",
  "Pad %s: grab(%s) failed: %s": "Pad %s: grab(%s) gescheitert: %s",

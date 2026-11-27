@@ -61,20 +61,8 @@ ACTIONS = {
         title="Controller touchpad",
         purpose=("So the touchpad of the DualSense and DualShock 4 doesn't also move and click the mouse in games."
                  " Creates a udev rule; reconnect the controller once afterwards."),
-        files=(("udev/70-pc5-dualsense-touchpad.rules", "/etc/udev/rules.d/70-pc5-dualsense-touchpad.rules"),),
+        files=(("udev/70-vorbis-dualsense-touchpad.rules", "/etc/udev/rules.d/70-vorbis-dualsense-touchpad.rules"),),
         after=UDEV_RELOAD),
-    # E136, retired by E137 (2026-10-28): the HID-BPF filter intercepted the DualSense's disconnect (feature report
-    # 0x08/0x02), but the game then waited in vain for a reconnect and stayed deaf until restart.
-    # The heartbeat while pausing prevents the disconnect; the filter stays in the list only for removal
-    "dualsense-link": Action(
-        id="dualsense-link",
-        title="Controller connection on resume (old)",
-        purpose=("No longer needed: the launcher now prevents the disconnect itself. Please remove it; this takes "
-                 "effect the next time the controller connects."),
-        files=(("", "/etc/udev-hid-bpf/0010-PC5__DualSense-keep-connection.bpf.o"),
-               ("", "/etc/udev/rules.d/99-hid-bpf-0010-PC5__DualSense-keep-connection.rules")),
-        after=(("udevadm", "control", "--reload"),),
-        retired=True),
 }
 
 

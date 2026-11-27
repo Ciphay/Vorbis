@@ -40,7 +40,7 @@ Launcher verwenden?“ Nur mit Ja hängt er sich ein:
 
 - mit gamescope-session-plus über einen markierten Block in `~/.config/gamescope-session-plus/sessions.d/<client>`
   (oder eine eigene Datei mit genau diesem Block),
-- auf SteamOS über die Ergänzungsdatei `~/.config/systemd/user/steam-launcher.service.d/50-pc5-launcher.conf`.
+- auf SteamOS über die Ergänzungsdatei `~/.config/systemd/user/steam-launcher.service.d/50-vorbis-launcher.conf`.
 
 Schalter: `--yes` (keine Fragen; eingehängt wird dann nur mit `--hook`), `--hook`, `--no-hook`, `--dry-run` (nur
 zeigen, was geschähe), `--status`, `--rollback`, `--no-network` (der Installer lädt ohnehin nichts).
@@ -71,9 +71,8 @@ Flathub. BIOS-Dateien, Schlüssel, Firmware und Spiele bringst du selbst mit; Vo
 
 ## Aktualisieren und zurück zur vorigen Fassung
 
-Ab 0.3.1 aktualisiert sich Vorbis OS selbst: Er schaut einmal am Tag auf GitHub nach und meldet eine neue
-Fassung mit einer Mitteilung. Einstellungen › Updates › Vorbis OS › „Aktualisieren“ (vor 0.4.0: Einstellungen ›
-System › Updates) lädt das Paket von
+Vorbis OS aktualisiert sich selbst: Er schaut einmal am Tag auf GitHub nach und meldet eine neue
+Fassung mit einer Mitteilung. Einstellungen › Updates › Vorbis OS › „Aktualisieren“ lädt das Paket von
 GitHub, prüft die Prüfsumme und ruft diesen Installer auf (`install.sh --yes`); die neue Fassung gilt nach „Neu
 starten“. Die tägliche Suche lässt sich auf derselben Seite ausschalten.
 

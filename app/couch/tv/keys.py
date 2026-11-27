@@ -28,7 +28,7 @@ CLIENT_KEY = "client.key"
 CLIENT_CERT = "client.pem"
 ADB_KEY = "adbkey"
 COMMON_NAME = "Vorbis OS"
-ADB_KEY_NAME = b"PC5-Launcher@couch"
+ADB_KEY_NAME = b"Vorbis@couch"
 MISSING = ("This system is missing the Python package “cryptography” (usually python3-cryptography). Without it, "
            "no TV can be paired.")
 # DigestInfo of SHA-1 (PKCS#1 v1.5): adbd verifies the signature over the token this way

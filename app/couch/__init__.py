@@ -23,4 +23,4 @@ PRODUCT = "Vorbis OS"           # name in the UI (request 2026-10-19: "Rename co
 
 # E104: app identifier towards GTK and the sound system, one constant for everything (placeholder until the
 # final decision, blueprint E103 question 10).
-APP_ID = "io.github.pc5launcher.Launcher"
+APP_ID = "io.github.ciphay.vorbis.Launcher"

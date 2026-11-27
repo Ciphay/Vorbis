@@ -230,7 +230,7 @@ def _discord(entry, ctx, check: bool) -> LaunchSpec:
 
 
 def _bazaar(entry, ctx, check: bool) -> LaunchSpec:
-    """E140: Bazaar, the system's Flathub store (request 2026-10-29: "I'd like Bazaar in the pc5 Launcher too"). Like
+    """E140: Bazaar, the system's Flathub store (request 2026-10-29: "I'd like Bazaar in the Vorbis OS too"). Like
     the desktop file bazaar-daemon (opens the window as a child; this way both belong to our own reaper), otherwise bazaar.
     Pad as a mouse, never paused: an installation would otherwise not continue while the home screen is in front. GTK 4 should
     use X11 (the games' Xwayland); the AppManager removes WAYLAND_DISPLAY anyway."""

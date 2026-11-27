@@ -1,6 +1,6 @@
 """Apps in Home (E140): detected Flatpaks live, uninstalling, showing Bazaar again. Hooked in via wiring.PARTS.
 
-Request 2026-10-29: "I want Bazaar in the pc5 Launcher too; when I install something in it, it should also appear in the pc5
+Request 2026-10-29: "I want Bazaar in the Vorbis OS too; when I install something in it, it should also appear in the vorbis
 launcher. ... The tiles should also be movable for sorting and uninstalling etc".
 
   Live            Gio.FileMonitor per installation (source flatpaks: ctx.flatpak_dirs, in check mode only the

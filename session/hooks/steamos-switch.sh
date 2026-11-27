@@ -1,7 +1,7 @@
 #!/usr/bin/bash
-# pc5-launcher-hook v1 – steamos-switch.sh (E104 d, blueprint 2.3): switch for SteamOS 3 (Steam Machine, Deck).
+# vorbis-launcher-hook v1 – steamos-switch.sh (E104 d, blueprint 2.3): switch for SteamOS 3 (Steam Machine, Deck).
 #
-# The drop-in file ~/.config/systemd/user/steam-launcher.service.d/50-pc5-launcher.conf starts this file instead of
+# The drop-in file ~/.config/systemd/user/steam-launcher.service.d/50-vorbis-launcher.conf starts this file instead of
 # Valve's /usr/lib/steamos/steam-launcher (fixed copy under ~/.local/share/couch/hook/, only after
 # passing bash -n). It decides: Vorbis OS (entry current/session/couch-session) or Valve's
 # launcher, always via exec (the service's main process stays the same one).
@@ -15,10 +15,10 @@ valve=/usr/lib/steamos/steam-launcher
 steam_cmd=(steam -steamos3 -steampal -steamdeck -gamepadui)   # what Valve's launcher itself runs
 
 valve_launcher() {
-    echo "pc5-launcher: $1; starte Valves steam-launcher" >&2
+    echo "vorbis-launcher: $1; starte Valves steam-launcher" >&2
     if [[ -x "$valve" ]]; then exec "$valve"; fi
     exec "${steam_cmd[@]}"
-    echo "pc5-launcher: weder $valve noch steam ausführbar" >&2
+    echo "vorbis-launcher: weder $valve noch steam ausführbar" >&2
     exit 1
 }
 

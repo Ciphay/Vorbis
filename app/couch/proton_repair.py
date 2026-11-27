@@ -1216,7 +1216,7 @@ def installed(compat_dir: str, manifest_dir=None, quick: bool = True) -> list[di
         return out
     for n in names:
         path = os.path.join(compat_dir, n)
-        if n.startswith(".") or n.startswith("pc5-") or not os.path.isdir(path):
+        if n.startswith(".") or n.startswith("vorbis-") or not os.path.isdir(path):
             continue
         fam = family_of(n)
         if not fam and not os.path.isfile(os.path.join(path, "proton")):

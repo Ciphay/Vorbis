@@ -38,7 +38,7 @@ itself in:
 
 - with gamescope-session-plus through a marked block in `~/.config/gamescope-session-plus/sessions.d/<client>` (or
   an own file containing exactly that block),
-- on SteamOS through the drop-in `~/.config/systemd/user/steam-launcher.service.d/50-pc5-launcher.conf`.
+- on SteamOS through the drop-in `~/.config/systemd/user/steam-launcher.service.d/50-vorbis-launcher.conf`.
 
 Options: `--yes` (no questions; hooks in only with `--hook`), `--hook`, `--no-hook`, `--dry-run` (only show what
 would happen), `--status`, `--rollback`, `--no-network` (the installer downloads nothing anyway).
@@ -67,8 +67,8 @@ keys, firmware and games are yours to bring; Vorbis OS never downloads any of th
 
 ## Updating and rolling back
 
-From 0.3.1 on, Vorbis OS updates itself: it checks GitHub once a day and shows a notification when there is a new
-version. Settings › Updates › Vorbis OS › "Update" (before 0.4.0: Settings › System › Updates) downloads the package from GitHub, verifies its
+Vorbis OS updates itself: it checks GitHub once a day and shows a notification when there is a new
+version. Settings › Updates › Vorbis OS › "Update" downloads the package from GitHub, verifies its
 checksum and runs this installer (`install.sh --yes`); the new version starts after "Restart". Turn the daily check
 off on the same page.
 

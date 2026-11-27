@@ -5,7 +5,7 @@
 #
 # Works only under your personal folder: never calls sudo, pkexec, steamos-readonly, pacman, rpm-ostree
 # or ujust and never asks for a password. Only checks that python3 (3.10 or newer) is there, then hands over
-# to installer/pc5_install.py (README.md).
+# to installer/vorbis_install.py (README.md).
 set -u
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
 case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
@@ -18,4 +18,4 @@ if [[ -z "$py" ]] || ! "$py" -I -c 'import sys; sys.exit(0 if sys.version_info >
   echo "$need" >&2
   exit 1
 fi
-exec "$py" -I "$here/installer/pc5_install.py" install "$@"
+exec "$py" -I "$here/installer/vorbis_install.py" install "$@"

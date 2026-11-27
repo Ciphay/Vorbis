@@ -417,7 +417,7 @@ def run_source(ctx: SourceContext, name: str, fn=None) -> list[Entry]:
         ctx.warn("%s: source cancelled (%s)" % (name, err_text(e)))
         ctx.fail(name)
         entries = []
-    # (no "last played" or favorites from the Steam client's shortcuts.vdf and localconfig.vdf: only Aurelia and pc5's own history count)
+    # (no "last played" or favorites from the Steam client's shortcuts.vdf and localconfig.vdf: only Aurelia and Vorbis's own history count)
     if name == "lutris" and entries:
         try:
             entries = _drop_needs_steam(ctx, entries)

@@ -1,6 +1,6 @@
 [
  {
-  "text": "\n(function () {\n  if (window.__pc5) return;\n  var SEL = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[tabindex]:not([tabindex=\"-1\"]),[onclick]';\n  var cur = null;\n  // O anel de foco do pc5 (base.css .is-focus::after): gradiente cônico girando, anel fino com folga. Um elemento só,\n  // que segue o foco; sem o azul de antes.\n  var style = document.createElement('style');\n  style.textContent = '@property --pc5a{syntax:\"<angle>\";inherits:false;initial-value:0deg}' +\n    '@keyframes pc5turn{to{--pc5a:360deg}}' +\n    '#__pc5ring{position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;padding:3px;opacity:0;transition:opacity .18s ease-out;' +\n    'background:conic-gradient(from var(--pc5a),#f2ddd2,#a9abc4,#ffffff,#a9abc4,#f2ddd2);' +\n    '-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;' +\n    'mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:pc5turn 4s linear infinite}';\n  (document.head || document.documentElement).appendChild(style);\n  var ring = document.createElement('div');\n  ring.id = '__pc5ring';\n  (document.body || document.documentElement).appendChild(ring);\n  function follow() {\n    if (cur && document.contains(cur)) {\n      var r = cur.getBoundingClientRect(), gap = 5, rad = parseFloat(getComputedStyle(cur).borderTopLeftRadius) || 0;\n      ring.style.left = (r.left - gap) + 'px'; ring.style.top = (r.top - gap) + 'px';\n      ring.style.width = (r.width + 2 * gap) + 'px'; ring.style.height = (r.height + 2 * gap) + 'px';\n      ring.style.borderRadius = Math.max(10, rad + gap) + 'px';\n      ring.style.opacity = '1';\n    } else { ring.style.opacity = '0'; }\n    requestAnimationFrame(follow);\n  }\n  requestAnimationFrame(follow);\n  function visible(el) {\n    var r = el.getBoundingClientRect();\n    if (r.width < 4 || r.height < 4 || el.disabled) return false;\n    var cs = getComputedStyle(el);\n    if (cs.visibility === 'hidden' || cs.display === 'none') return false;\n    return r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;\n  }\n  function items() { return Array.prototype.slice.call(document.querySelectorAll(SEL)).filter(visible); }\n  function mid(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }\n  function setCur(el) {\n    cur = el;\n    if (el) { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} }\n  }\n  function move(dir) {\n    var list = items();\n    if (!list.length) { window.scrollBy(0, dir === 'down' ? 300 : dir === 'up' ? -300 : 0); return 'scroll'; }\n    if (!cur || list.indexOf(cur) < 0) {\n      list.sort(function (a, b) { return a.getBoundingClientRect().top - b.getBoundingClientRect().top; });\n      setCur(list[0]); return 'first';\n    }\n    var c = mid(cur.getBoundingClientRect()), best = null, bs = 1e12;\n    list.forEach(function (el) {\n      if (el === cur) return;\n      var p = mid(el.getBoundingClientRect()), dx = p.x - c.x, dy = p.y - c.y;\n      var ok = dir === 'down' ? dy > 4 : dir === 'up' ? dy < -4 : dir === 'right' ? dx > 4 : dx < -4;\n      if (!ok) return;\n      var vert = dir === 'down' || dir === 'up';\n      var score = (vert ? Math.abs(dy) : Math.abs(dx)) + (vert ? Math.abs(dx) : Math.abs(dy)) * 2;\n      if (score < bs) { bs = score; best = el; }\n    });\n    if (best) { setCur(best); return 'moved'; }\n    window.scrollBy(0, dir === 'down' ? 240 : dir === 'up' ? -240 : 0);\n    return 'edge';\n  }\n  function activate() {\n    if (!cur) return { kind: 'none' };\n    var t = cur.tagName, ty = (cur.type || '').toLowerCase();\n    if (t === 'TEXTAREA' || (t === 'INPUT' && ['button', 'submit', 'checkbox', 'radio', 'reset', 'image', 'file', 'range', 'color'].indexOf(ty) < 0))\n      return { kind: 'edit', value: cur.value || '', secret: ty === 'password', label: cur.getAttribute('aria-label') || cur.placeholder || cur.name || '' };\n    if (t === 'SELECT') {\n      var i = (cur.selectedIndex + 1) % cur.options.length;\n      cur.selectedIndex = i;\n      cur.dispatchEvent(new Event('input', { bubbles: true })); cur.dispatchEvent(new Event('change', { bubbles: true }));\n      return { kind: 'select', value: cur.options[i] ? cur.options[i].text : '' };\n    }\n    cur.click();\n    return { kind: 'click' };\n  }\n  function setText(v) {\n    if (!cur) return;\n    var setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(cur), 'value');\n    if (setter && setter.set) setter.set.call(cur, v); else cur.value = v;\n    cur.dispatchEvent(new Event('input', { bubbles: true })); cur.dispatchEvent(new Event('change', { bubbles: true }));\n  }\n  window.__pc5 = { move: move, activate: activate, setText: setText, scroll: function (dy) { window.scrollBy(0, dy); } };\n})();\n",
+  "text": "\n(function () {\n  if (window.__vorbis) return;\n  var SEL = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[tabindex]:not([tabindex=\"-1\"]),[onclick]';\n  var cur = null;\n  // O anel de foco do vorbis (base.css .is-focus::after): gradiente cônico girando, anel fino com folga. Um elemento só,\n  // que segue o foco; sem o azul de antes.\n  var style = document.createElement('style');\n  style.textContent = '@property --vorbisa{syntax:\"<angle>\";inherits:false;initial-value:0deg}' +\n    '@keyframes vorbisturn{to{--vorbisa:360deg}}' +\n    '#__vorbisring{position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;padding:3px;opacity:0;transition:opacity .18s ease-out;' +\n    'background:conic-gradient(from var(--vorbisa),#f2ddd2,#a9abc4,#ffffff,#a9abc4,#f2ddd2);' +\n    '-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;' +\n    'mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:vorbisturn 4s linear infinite}';\n  (document.head || document.documentElement).appendChild(style);\n  var ring = document.createElement('div');\n  ring.id = '__vorbisring';\n  (document.body || document.documentElement).appendChild(ring);\n  function follow() {\n    if (cur && document.contains(cur)) {\n      var r = cur.getBoundingClientRect(), gap = 5, rad = parseFloat(getComputedStyle(cur).borderTopLeftRadius) || 0;\n      ring.style.left = (r.left - gap) + 'px'; ring.style.top = (r.top - gap) + 'px';\n      ring.style.width = (r.width + 2 * gap) + 'px'; ring.style.height = (r.height + 2 * gap) + 'px';\n      ring.style.borderRadius = Math.max(10, rad + gap) + 'px';\n      ring.style.opacity = '1';\n    } else { ring.style.opacity = '0'; }\n    requestAnimationFrame(follow);\n  }\n  requestAnimationFrame(follow);\n  function visible(el) {\n    var r = el.getBoundingClientRect();\n    if (r.width < 4 || r.height < 4 || el.disabled) return false;\n    var cs = getComputedStyle(el);\n    if (cs.visibility === 'hidden' || cs.display === 'none') return false;\n    return r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;\n  }\n  function items() { return Array.prototype.slice.call(document.querySelectorAll(SEL)).filter(visible); }\n  function mid(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }\n  function setCur(el) {\n    cur = el;\n    if (el) { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} }\n  }\n  function move(dir) {\n    var list = items();\n    if (!list.length) { window.scrollBy(0, dir === 'down' ? 300 : dir === 'up' ? -300 : 0); return 'scroll'; }\n    if (!cur || list.indexOf(cur) < 0) {\n      list.sort(function (a, b) { return a.getBoundingClientRect().top - b.getBoundingClientRect().top; });\n      setCur(list[0]); return 'first';\n    }\n    var c = mid(cur.getBoundingClientRect()), best = null, bs = 1e12;\n    list.forEach(function (el) {\n      if (el === cur) return;\n      var p = mid(el.getBoundingClientRect()), dx = p.x - c.x, dy = p.y - c.y;\n      var ok = dir === 'down' ? dy > 4 : dir === 'up' ? dy < -4 : dir === 'right' ? dx > 4 : dx < -4;\n      if (!ok) return;\n      var vert = dir === 'down' || dir === 'up';\n      var score = (vert ? Math.abs(dy) : Math.abs(dx)) + (vert ? Math.abs(dx) : Math.abs(dy)) * 2;\n      if (score < bs) { bs = score; best = el; }\n    });\n    if (best) { setCur(best); return 'moved'; }\n    window.scrollBy(0, dir === 'down' ? 240 : dir === 'up' ? -240 : 0);\n    return 'edge';\n  }\n  function activate() {\n    if (!cur) return { kind: 'none' };\n    var t = cur.tagName, ty = (cur.type || '').toLowerCase();\n    if (t === 'TEXTAREA' || (t === 'INPUT' && ['button', 'submit', 'checkbox', 'radio', 'reset', 'image', 'file', 'range', 'color'].indexOf(ty) < 0))\n      return { kind: 'edit', value: cur.value || '', secret: ty === 'password', label: cur.getAttribute('aria-label') || cur.placeholder || cur.name || '' };\n    if (t === 'SELECT') {\n      var i = (cur.selectedIndex + 1) % cur.options.length;\n      cur.selectedIndex = i;\n      cur.dispatchEvent(new Event('input', { bubbles: true })); cur.dispatchEvent(new Event('change', { bubbles: true }));\n      return { kind: 'select', value: cur.options[i] ? cur.options[i].text : '' };\n    }\n    cur.click();\n    return { kind: 'click' };\n  }\n  function setText(v) {\n    if (!cur) return;\n    var setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(cur), 'value');\n    if (setter && setter.set) setter.set.call(cur, v); else cur.value = v;\n    cur.dispatchEvent(new Event('input', { bubbles: true })); cur.dispatchEvent(new Event('change', { bubbles: true }));\n  }\n  window.__vorbis = { move: move, activate: activate, setText: setText, scroll: function (dy) { window.scrollBy(0, dy); } };\n})();\n",
   "files": [
    "app/couch/ui/host.py"
   ]
@@ -894,6 +894,18 @@
   ]
  },
  {
+  "text": "Aurelia is ready",
+  "files": [
+   "app/couch/wiring_aurelia.py"
+  ]
+ },
+ {
+  "text": "Aurelia isn't installed, and Steam games need it. See Settings > Modules.",
+  "files": [
+   "app/couch/launch/__init__.py"
+  ]
+ },
+ {
   "text": "Aurelia starts Steam games. FSR 4 only works there with this compatibility tool: choose it for the game under Game settings › Proton version.",
   "files": [
    "app/couch/settings/games.py"
@@ -902,7 +914,6 @@
  {
   "text": "Aurelia was not found.",
   "files": [
-   "app/couch/launch/__init__.py",
    "app/couch/store/steam_updates.py",
    "app/couch/wiring_friends.py",
    "app/couch/wiring_store.py"
@@ -1792,12 +1803,6 @@
   ]
  },
  {
-  "text": "Controller connection on resume (old)",
-  "files": [
-   "app/couch/sysadmin.py"
-  ]
- },
- {
   "text": "Controller disconnected",
   "files": [
    "app/couch/shell.py"
@@ -2433,6 +2438,12 @@
   "text": "Downloads %s (%d MB) and installs the version next to the current one.",
   "files": [
    "app/couch/settings/system.py"
+  ]
+ },
+ {
+  "text": "Downloads %s (%d MB), puts the Aurelia program in ~/.local/bin and starts its service.",
+  "files": [
+   "app/couch/settings/modules.py"
   ]
  },
  {
@@ -3918,7 +3929,20 @@
  {
   "text": "Install",
   "files": [
+   "app/couch/settings/modules.py",
    "app/couch/settings/system.py"
+  ]
+ },
+ {
+  "text": "Install Aurelia",
+  "files": [
+   "app/couch/settings/modules.py"
+  ]
+ },
+ {
+  "text": "Install Aurelia?",
+  "files": [
+   "app/couch/settings/modules.py"
   ]
  },
  {
@@ -7563,6 +7587,7 @@
  {
   "text": "Soup",
   "files": [
+   "app/couch/browser/window.py",
    "app/couch/ui/host.py"
   ]
  },
@@ -11587,6 +11612,12 @@
   "text": "YouTube, Kodi, emulators and their runtimes (Flatpak).",
   "files": [
    "app/couch/settings/system.py"
+  ]
+ },
+ {
+  "text": "Your Steam games are loading.",
+  "files": [
+   "app/couch/wiring_aurelia.py"
   ]
  },
  {

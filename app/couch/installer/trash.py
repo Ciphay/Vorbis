@@ -572,7 +572,7 @@ def _delete_install(entry, games_root, mounts, now) -> dict:
 
 def open_own_dir(entry: dict, games_root: str, *, mounts: Mounts | None = None) -> tuple:
     """Opens the game folder of an own entry, checked READ-ONLY, so that another part can put an own
-    file in it (E132: trailer in <game folder>/.pc5-trailer, goes into the trash along with it on uninstall).
+    file in it (E132: trailer in <game folder>/.vorbis-trailer, goes into the trash along with it on uninstall).
 
     Same checks as delete_install steps 1 to 9: entry local:<uuid> with random value, folder directly in the
     games folder (or in its store level), real own folder, no link, same device and same

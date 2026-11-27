@@ -29,7 +29,7 @@ one way for it, proton_repair.install: download (with resume), checksum (sha512 
 safe extraction into a marked, locked intermediate folder, put in place by rename without
 replacing, manifest. With "Default Proton: Automatic" the launch then picks the newest one itself;
 games with a fixed build keep theirs. cleanup_proton only removes leftovers of the
-earlier own build (pc5-* partial file and extraction folder).
+earlier own build (vorbis-* partial file and extraction folder).
 """
 from __future__ import annotations
 
@@ -54,8 +54,8 @@ _PROTON = re.compile(r"^proton-cachyos-")
 _ASSET = re.compile(r"^(proton-cachyos-[A-Za-z0-9._-]+)\.tar\.xz$")
 # Intermediate states of the earlier own build of install_proton (before E101: partial file, extraction folder);
 # cleanup_proton removes exactly these, the folder only with the marker inside (SAFETY 13)
-_LEFT_PART = re.compile(r"^pc5-proton-cachyos-[A-Za-z0-9._-]+\.tar\.xz\.part$")
-_LEFT_DIR = re.compile(r"^pc5-entpacken-proton-cachyos-[A-Za-z0-9._-]+$")
+_LEFT_PART = re.compile(r"^vorbis-proton-cachyos-[A-Za-z0-9._-]+\.tar\.xz\.part$")
+_LEFT_DIR = re.compile(r"^vorbis-entpacken-proton-cachyos-[A-Za-z0-9._-]+$")
 STAGING_MARK = ".couch-proton-staging"
 # Keys in updates-seen.json -> source (keys_of)
 _KEY_SOURCE = {"app": "apps", "proton": "proton", "game": "games", "steamgame": "steam"}

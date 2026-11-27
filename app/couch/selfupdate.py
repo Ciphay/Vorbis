@@ -14,8 +14,8 @@ Flow (everything that blocks belongs in a worker thread):
   extract()   into a marked intermediate folder unpack-<random>: tarfile filter "data" plus our own check
               (folders and files only; no absolute path, no "..", no links, devices, FIFOs), exactly
               one top folder Vorbis-X.Y/ (package_stem) whose VERSION says X.Y.Z.
-  install()   <python> -I <folder>/installer/pc5_install.py install --yes with a time limit, output to
-              <state>/selfupdate-install.log. pc5_install checks MANIFEST.sha256 itself, places the release
+  install()   <python> -I <folder>/installer/vorbis_install.py install --yes with a time limit, output to
+              <state>/selfupdate-install.log. vorbis_install checks MANIFEST.sha256 itself, places the release
               under <data>/releases, switches current/previous, keeps the session hook and leaves
               releases in use alone; it never calls sudo. The new release applies after "restart Vorbis OS".
               Afterwards cleanup() removes the folder file by file, the unpacked tree only through
@@ -76,7 +76,7 @@ MAX_SUM = 4096
 MAX_PACKAGE = 100 << 20
 MAX_UNPACKED = 400 << 20
 MAX_MEMBERS = 20000
-# pc5_install: copy, bash -n, compile (up to 300 s), supervisor self-test, couch-home --check (up to 180 s)
+# vorbis_install: copy, bash -n, compile (up to 300 s), supervisor self-test, couch-home --check (up to 180 s)
 INSTALL_TIMEOUT_S = 900.0
 LEFTOVER_AGE_S = 2 * 3600.0     # only clean up unpacked leftovers this old: an installer from the last home may still be running
 CHUNK = 256 * 1024
@@ -248,7 +248,7 @@ def read_small(path: str, limit: int = 256) -> str:
 
 def install_kind(own: str, data_dir: str, release_dir: str) -> tuple[str, str]:
     """("package", "") for an installation from the package, otherwise ("dev", reason). Package means: release X.Y.Z
-    without suffix, <data>/install-manifest.json readable (pc5_install, format 1) and the home runs from
+    without suffix, <data>/install-manifest.json readable (vorbis_install, format 1) and the home runs from
     <data>/releases. When in doubt "dev": then it only reports."""
     if not is_plain(own):
         return "dev", "This version (%s) is a custom build and isn't updated automatically." % own
@@ -275,7 +275,7 @@ def current_version(data_dir: str) -> str:
 
 def python_for_installer() -> str:
     """The home's Python (couch-home takes COUCH_PYTHON or /usr/bin/python3, sys.executable is the same):
-    pc5_install compiles and checks the new release with it, and it runs with it afterwards."""
+    vorbis_install compiles and checks the new release with it, and it runs with it afterwards."""
     exe = sys.executable
     if exe and os.path.isabs(exe) and os.access(exe, os.X_OK):
         return exe
@@ -287,15 +287,15 @@ def python_for_installer() -> str:
 def installer_env() -> dict:
     """Environment of the installer: the home's without PYTHON* variables (-I ignores them, couch-home --check
     does not). In test mode HOME, the XDG locations and the system command log are in the cage, and
-    pc5_install only pretends to run system commands (PC5_DRY_SYSTEM)."""
+    vorbis_install only pretends to run system commands (VORBIS_DRY_SYSTEM)."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
     root = paths.test_root()
     if paths.test_mode() and root:
         home = os.path.join(root, "installer-home")
         env.update(HOME=home, XDG_CONFIG_HOME=os.path.join(home, ".config"),
                    XDG_DATA_HOME=os.path.join(home, ".local", "share"),
-                   XDG_RUNTIME_DIR=os.path.join(root, "installer-run"), PC5_DRY_SYSTEM="1",
-                   PC5_DRY_LOG=os.path.join(root, "installer-dry.log"))
+                   XDG_RUNTIME_DIR=os.path.join(root, "installer-run"), VORBIS_DRY_SYSTEM="1",
+                   VORBIS_DRY_LOG=os.path.join(root, "installer-dry.log"))
     return env
 
 
@@ -313,7 +313,7 @@ def safe_extract(archive: str, dest: str, version: str) -> str:
     """Unpacks the package to dest (its own, fresh folder). Allowed: exactly one top folder
     Vorbis-<version> (package_stem), inside only folders and files, nothing absolute, no "..", no more than
     MAX_MEMBERS entries and MAX_UNPACKED bytes (tarfile filter "data" plus these checks). VERSION in the
-    top folder must say version, installer/pc5_install.py must be present. Returns: path of the top folder."""
+    top folder must say version, installer/vorbis_install.py must be present. Returns: path of the top folder."""
     top = package_stem(version)
     real = os.path.realpath(dest)
     seen = {"n": 0, "bytes": 0}
@@ -360,7 +360,7 @@ def safe_extract(archive: str, dest: str, version: str) -> str:
     if said != version:
         raise UpdateError("The package names a different version (%s instead of %s) and won't be installed."
                           % (said or "keine", version), "bad-version")
-    script = os.path.join(root, "installer", "pc5_install.py")
+    script = os.path.join(root, "installer", "vorbis_install.py")
     if os.path.islink(os.path.join(root, "installer")) or os.path.islink(script) or not os.path.isfile(script):
         raise UpdateError("The installer is missing from the package.", "bad-archive")
     return root
@@ -726,9 +726,9 @@ class SelfUpdate:
 
     # ------------------------------------------------------------ Installing
     def run_installer(self, top: str) -> int:
-        """pc5_install.py install --yes from the unpacked package; output to our own log. In test mode
+        """vorbis_install.py install --yes from the unpacked package; output to our own log. In test mode
         only a mock in the cage. Returns: return value of the installer."""
-        script = os.path.join(top, "installer", "pc5_install.py")
+        script = os.path.join(top, "installer", "vorbis_install.py")
         argv = [self.python, "-I", script, "install", "--yes"]
         env = installer_env()
         if self.runner is not None:
@@ -773,7 +773,7 @@ class SelfUpdate:
 
     def install(self, version: str, progress: Callable[[int, int], None] | None = None,
                 stop: threading.Event | None = None, on_phase: Callable[[str], None] | None = None) -> str:
-        """Download, verify, unpack, run pc5_install, clean up. Only for a package installation and
+        """Download, verify, unpack, run vorbis_install, clean up. Only for a package installation and
         only a higher release. Returns: sentence for the UI; UpdateError otherwise."""
         kind, why = self.kind()
         if kind != "package":

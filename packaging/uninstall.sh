@@ -19,4 +19,4 @@ if [[ -z "$py" ]] || ! "$py" -I -c 'import sys; sys.exit(0 if sys.version_info >
   exit 1
 fi
 cd -- "${HOME:-/}" 2>/dev/null || cd /     # do not stay inside a version that is about to be removed
-exec "$py" -I "$here/installer/pc5_install.py" uninstall "$@"
+exec "$py" -I "$here/installer/vorbis_install.py" uninstall "$@"

@@ -16,7 +16,7 @@ root of the package); app/web/dev/ (dummy of the UI, for tests only) stays out. 
 on forbidden paths (Sony sounds, tests/, docs/, .arbeit/, .scratch/, bytecode, *.o, *.so, ELF, links,
 over 2 MB) and forbidden contents. It determines the patterns for personal data at runtime on the
 building machine (HOME, user name, git address, Steam accounts, Bluetooth addresses); the tool contains none.
-PC5_SYSROOT only moves the location of /sys/class/bluetooth (tests).
+VORBIS_SYSROOT only moves the location of /sys/class/bluetooth (tests).
 
 Reproducible: SOURCE_DATE_EPOCH = commit time, entries sorted, uid/gid 0 without names, permissions
 0644/0755, gzip with mtime 0. Two runs on the same commit give the same sha256.
@@ -191,7 +191,7 @@ def personal_patterns(repo):
             pass
     for account in sorted(accounts):
         found.append(("steam-konto", r"(?<![0-9])%s(?![0-9])" % account))
-    sysroot = os.environ.get("PC5_SYSROOT") or "/"
+    sysroot = os.environ.get("VORBIS_SYSROOT") or "/"
     for path in sorted(glob.glob(os.path.join(sysroot, "sys/class/bluetooth/hci*/address"))):
         try:
             with open(path, encoding="ascii", errors="replace") as f:
@@ -208,7 +208,7 @@ def path_findings(files):
     out = []
     for name, (kind, data, _exe) in sorted(files.items()):
         parts = name.split("/")
-        if name.startswith("app/web/sounds/pc5/"):
+        if name.startswith("app/web/sounds/vorbis/"):
             out.append((name, "Sonys Töne (E58)"))
         if any(p in BAD_COMPONENTS for p in parts[:-1]):
             out.append((name, "verbotener Ordner (%s)" % ", ".join(p for p in parts[:-1] if p in BAD_COMPONENTS)))
@@ -270,7 +270,7 @@ def shell_scripts(tree, names):
 
 def tree_checks(tree, names):
     problems, notes = [], []
-    clean_env = {k: v for k, v in os.environ.items() if not k.startswith(("COUCH_", "PC5_"))}
+    clean_env = {k: v for k, v in os.environ.items() if not k.startswith(("COUCH_", "VORBIS_"))}
     for path in shell_scripts(tree, names):
         ok, out = run(["bash", "-n", path], timeout=30)
         if not ok:
@@ -345,7 +345,7 @@ def license_check(tree):
             if word not in third:
                 problems.append("THIRD-PARTY.md nennt „%s“ nicht (für %s)" % (word, part))
     for rel in ("LICENSE", "README.md", "README.en.md", "README.pt-BR.md", "CHANGELOG.md", "install.sh", "uninstall.sh",
-                "installer/pc5_install.py"):
+                "installer/vorbis_install.py"):
         if not os.path.isfile(os.path.join(tree, rel)):
             problems.append("fehlt im Paket: " + rel)
     return problems
@@ -406,7 +406,7 @@ def remove_listed(root, files):
 
 
 def remove_old_output(target):
-    """Remove an earlier output pc5-launcher-<v>/ only if everything in it is listed in its own MANIFEST.sha256."""
+    """Remove an earlier output vorbis-launcher-<v>/ only if everything in it is listed in its own MANIFEST.sha256."""
     if not os.path.lexists(target):
         return
     manifest = os.path.join(target, "MANIFEST.sha256")
@@ -520,7 +520,7 @@ def build(rev, out, check_only, worktree):
 
     os.makedirs(os.path.join(out, ".work"), exist_ok=True)
     work = tempfile.mkdtemp(prefix="%s-" % os.getpid(), dir=os.path.join(out, ".work"))
-    os.chmod(work, 0o755)                          # becomes pc5-launcher-<v>/ (mkdtemp creates it as 0700)
+    os.chmod(work, 0o755)                          # becomes vorbis-launcher-<v>/ (mkdtemp creates it as 0700)
     written = []
     moved = False
     top = package_stem(version)

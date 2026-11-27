@@ -1,4 +1,4 @@
-"""Overlay for Aurelia games: the game asks for a screen (keyboard, page, purchase) and pc5 draws it. Hooked in via wiring.PARTS.
+"""Overlay for Aurelia games: the game asks for a screen (keyboard, page, purchase) and Vorbis draws it. Hooked in via wiring.PARTS.
 
   Channel     <run>/aurelia-overlay.sock (Unix, stream, one JSON line per message). couch-aurelia-game, the helper of
               each game, connects and says {"type":"hello","app_id":N}; after that every event of `aurelia play --plus` arrives as
@@ -6,15 +6,15 @@
               ({"cmd":"text_input",...}); the helper passes it on to the stdin of `play`. See plus/docs/overlay-json.md.
   Keyboard    overlay_request kind "gamepad_text": Shell.osk_open("field") with the current text and the description; the typed text
               comes back as text_input, cancelling as text_input cancel. shown/hidden notify the game (GameOverlayActivated_t).
-              Floating keyboard ("floating"): the pc5 keyboard types into the front app (Shell.osk_open("app")).
+              Floating keyboard ("floating"): the Vorbis keyboard types into the front app (Shell.osk_open("app")).
   End         overlay_closed of a request that the game withdrew or that ended with the game: closes the keyboard it opened.
   Pages       overlay_request web_page, store, community, achievements, stats, friends, user, official_game_group: the
               page opens in a small window over the game, like the Steam overlay (Shell.web_open, WebKit inside the window of the
-              overlay, the pad drives it); shown on open, hidden on close. Without the small window, falls back to the pc5 browser
+              overlay, the pad drives it); shown on open, hidden on close. Without the small window, falls back to the Vorbis browser
               (store_open_url). Requests without a page (invite, settings, other) are only kept in the log.
   Purchases   microtxn_request: the Steam approval page opens in the same small window; on reaching steam://close/authorize…
               or …/cancel… it closes and the result goes to Aurelia as steam_url. Closing without deciding denies. Nothing is approved
-              without the user's click on the Steam page. (In the pc5 browser the result comes from steam-txn.json.)
+              without the user's click on the Steam page. (In the Vorbis browser the result comes from steam-txn.json.)
   Notices     achievement_unlocked becomes a notification (notify.push); lobby_invite opens a timed question and replies
               accept_invite/decline_invite.
 """
@@ -40,9 +40,9 @@ BROWSER_START_S = 25.0              # time for the browser to open before the re
 PURCHASE_MAX_S = 20 * 60            # a purchase does not wait forever for the click
 INVITE_ASK_S = 20.0                 # how long the invite question stays open (no answer = decline)
 # Requests that are still ignored on purpose (settings of Steam's overlay, Remote Play); the keyboard has its own path. Anything else that is
-# not a page is "other": a screen the game asked for that pc5 does not have.
+# not a page is "other": a screen the game asked for that Vorbis does not have.
 NO_SCREEN_KINDS = ("settings", "remote_play_invite", "gamepad_text")
-# ActivateGameOverlayToUser dialogs that do something in pc5 instead of showing a page: chat opens the conversation, the others are friend commands
+# ActivateGameOverlayToUser dialogs that do something in vorbis instead of showing a page: chat opens the conversation, the others are friend commands
 USER_ACTIONS = ("chat", "friendadd", "friendrequestaccept", "friendremove", "friendrequestignore")
 OFFLINE_GRACE_S = 8.0               # an offline game is only reported if it stays offline this long
 INVITE_PICK_S = 60.0
@@ -213,7 +213,7 @@ class _Link:
     def ask(self, command: dict, timeout: float = 4.0) -> dict | None:
         """Sends a command that answers with an event (the `req` comes back) and waits for the reply."""
         self._reqs += 1
-        req = "pc5-%d" % self._reqs
+        req = "vorbis-%d" % self._reqs
         fut: Future = Future()
         self.waiters[req] = fut
         self.send({**command, "req": req})
@@ -310,7 +310,7 @@ class _Hub:
         elif kind == "overlay_request" and event.get("kind") not in NO_SCREEN_KINDS:
             self._other(link, event)                # "other" or a text the game made up
         elif kind == "overlay_request":
-            _log.info("Overlay: request %s (%s) has no screen in pc5", event.get("id"), event.get("kind"))
+            _log.info("Overlay: request %s (%s) has no screen in vorbis", event.get("id"), event.get("kind"))
         elif kind == "microtxn_request":
             threading.Thread(target=self._purchase, args=(link, event), name="couch-overlay-buy", daemon=True).start()
         elif kind == "achievement_unlocked":
@@ -415,7 +415,7 @@ class _Hub:
         link.open[rid] = "page"
         link.send({"cmd": "shown", "id": rid})
         res = self._web(url)
-        if res is None or res.get("ok") is False:   # without the small window: the pc5 browser
+        if res is None or res.get("ok") is False:   # without the small window: the Vorbis browser
             if not self._open_browser(url):
                 link.open.pop(rid, None)
                 link.send({"cmd": "hidden", "id": rid})
@@ -441,7 +441,7 @@ class _Hub:
         res = self._web(url)
         if res is not None and res.get("ok") is not False:
             outcome: Any = str(res.get("url") or "") or "closed"
-        else:                                       # without the small window: the pc5 browser (result in steam-txn.json)
+        else:                                       # without the small window: the Vorbis browser (result in steam-txn.json)
             if not self._open_browser(url, "steam-txn"):
                 link.open.pop(rid, None)
                 link.send({"cmd": "hidden", "id": rid})
@@ -657,7 +657,7 @@ class _Hub:
         link.send({"cmd": "hidden", "id": rid})
 
     def _other(self, link: _Link, event: dict) -> None:
-        """A screen the game asked for that pc5 has no equivalent of: the request is closed at once (shown, then hidden) so the game does not
+        """A screen the game asked for that Vorbis has no equivalent of: the request is closed at once (shown, then hidden) so the game does not
         wait for it, and the player is told."""
         rid = str(event.get("id") or "")
         if not rid:

@@ -327,7 +327,7 @@ window.addEventListener("keydown", (ev) => {
 }, true);
 
 // ------------------------------------------------------------------ Messages from the window
-window.pc5 = {
+window.vorbis = {
   recv(msg) {
     if (msg.t === "out") term.write(decode(msg.b));
     else if (msg.t === "init") {

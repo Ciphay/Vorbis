@@ -38,7 +38,7 @@ jogo iniciar?” Só com um sim ele se liga:
 
 - com o gamescope-session-plus, por um bloco marcado em `~/.config/gamescope-session-plus/sessions.d/<client>`
   (ou um arquivo próprio com exatamente esse bloco),
-- no SteamOS, pelo arquivo complementar `~/.config/systemd/user/steam-launcher.service.d/50-pc5-launcher.conf`.
+- no SteamOS, pelo arquivo complementar `~/.config/systemd/user/steam-launcher.service.d/50-vorbis-launcher.conf`.
 
 Opções: `--yes` (sem perguntas; só liga com `--hook`), `--hook`, `--no-hook`, `--dry-run` (só mostra o que
 aconteceria), `--status`, `--rollback`, `--no-network` (o instalador não baixa nada de qualquer forma).
@@ -69,7 +69,7 @@ Flathub. Arquivos de BIOS, chaves, firmware e jogos você traz por conta própri
 
 ## Atualizar e voltar à versão anterior
 
-Desde a versão 0.3.1, o Vorbis OS se atualiza sozinho: uma vez por dia ele consulta o GitHub e avisa sobre uma nova
+O Vorbis OS se atualiza sozinho: uma vez por dia ele consulta o GitHub e avisa sobre uma nova
 versão com uma notificação. Em Configurações › Sistema › Atualizações › Vorbis OS, “Atualizar” baixa o pacote do
 GitHub, confere a soma de verificação e chama este instalador (`install.sh --yes`); a nova versão passa a valer após
 “Reiniciar”. A busca diária pode ser desligada na mesma página.

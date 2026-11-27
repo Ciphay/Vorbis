@@ -1,4 +1,4 @@
-"""Discord in the background (E139, request 2026-10-29: "Could Discord be built into the pc5 launcher? As messages with
+"""Discord in the background (E139, request 2026-10-29: "Could Discord be built into the Vorbis OS? As messages with
 friends, voice chat etc. like on the PS5, just as Discord in the background?" - "Yes, but Discord should stay optional and
 be possible to turn off").
 

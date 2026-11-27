@@ -45,8 +45,8 @@ DEFAULTS: dict[str, Any] = {
     # --- Sound
     "audio.ui_sounds": True,
     "audio.ui_volume": 0.6,            # fraction 0..1
-    # UI sound pack: "couch" (own sounds) | "pc5" (web/sounds/pc5, E58; only if the
-    # folder exists, never in the package). E104: default "couch" instead of "pc5"
+    # UI sound pack: "couch" (own sounds) | "vorbis" (web/sounds/vorbis, E58; only if the
+    # folder exists, never in the package). E104: default "couch" instead of "vorbis"
     "audio.ui_pack": "couch",
     "audio.sink": "",                  # "" = TV as soon as it is there; otherwise name of the chosen sink
     "audio.controller_mic": False,     # the controller's microphone becomes the input as soon as it is there (E75; GuliKit dongle: silence only)

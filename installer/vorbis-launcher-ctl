@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# pc5-launcher-ctl - control script for the Vorbis OS desktop entries (E104 b, blueprint 7.3):
+# vorbis-launcher-ctl - control script for the Vorbis OS desktop entries (E104 b, blueprint 7.3):
 #
-#   pc5-launcher-ctl off         kill switch on: the next game mode start uses plain Steam
-#   pc5-launcher-ctl on          kill switch off and reset backups (couch-session --reset)
-#   pc5-launcher-ctl status      show state (couch-session --status, installation)
-#   pc5-launcher-ctl uninstall   uninstall.sh of the mounted version
+#   vorbis-launcher-ctl off         kill switch on: the next game mode start uses plain Steam
+#   vorbis-launcher-ctl on          kill switch off and reset backups (couch-session --reset)
+#   vorbis-launcher-ctl status      show state (couch-session --status, installation)
+#   vorbis-launcher-ctl uninstall   uninstall.sh of the mounted version
 #
 # Lives as a fixed copy under ~/.local/share/couch/hook/ (install.sh). Never sudo, never a password.
 set -u
 home="${HOME:-}"
-[[ -n "$home" ]] || { echo "pc5-launcher-ctl: HOME fehlt" >&2; exit 1; }
+[[ -n "$home" ]] || { echo "vorbis-launcher-ctl: HOME fehlt" >&2; exit 1; }
 data="$home/.local/share/couch"
 switch="$home/.config/couch/disabled"
 entry="$data/current/session/couch-session"
@@ -49,8 +49,8 @@ case "${1:-}" in
     if [[ -x "$entry" ]]; then out="$("$entry" --status 2>&1)"; else out="couch-session fehlt: $entry"; fi
     echo "$out"
     echo
-    if [[ -f "$data/current/installer/pc5_install.py" ]]; then
-      python3 -I "$data/current/installer/pc5_install.py" status
+    if [[ -f "$data/current/installer/vorbis_install.py" ]]; then
+      python3 -I "$data/current/installer/vorbis_install.py" status
     fi
     if [[ ! -t 1 ]]; then
       # without a terminal (desktop without console): the essentials as a notification
@@ -69,6 +69,6 @@ case "${1:-}" in
     pause
     exit 1 ;;
   *)
-    echo "Aufruf: pc5-launcher-ctl off|on|status|uninstall" >&2
+    echo "Aufruf: vorbis-launcher-ctl off|on|status|uninstall" >&2
     exit 2 ;;
 esac

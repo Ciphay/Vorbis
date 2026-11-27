@@ -1089,15 +1089,15 @@ class Shell:
     def _web_button(self, button: str, repeat: bool) -> None:
         ui = self.app.ui
         if button in ("up", "down", "left", "right"):
-            ui.web_call("__pc5.move(%s)" % json.dumps(button))
+            ui.web_call("__vorbis.move(%s)" % json.dumps(button))
         elif button in ("l1", "l2"):
-            ui.web_call("__pc5.scroll(-420)")
+            ui.web_call("__vorbis.scroll(-420)")
         elif button in ("r1", "r2"):
-            ui.web_call("__pc5.scroll(420)")
+            ui.web_call("__vorbis.scroll(420)")
         elif repeat:
             return
         elif button == "cross":
-            ui.web_call("__pc5.activate()", self._web_activated)
+            ui.web_call("__vorbis.activate()", self._web_activated)
         elif button in ("circle", "options"):
             self._web_done(None)
 
@@ -1118,7 +1118,7 @@ class Shell:
                 except Exception:                   # noqa: BLE001
                     result = {"cancelled": True}
                 if isinstance(result, dict) and not result.get("cancelled"):
-                    ui.web_call("__pc5.setText(%s)" % json.dumps(str(result.get("text") or "")))
+                    ui.web_call("__vorbis.setText(%s)" % json.dumps(str(result.get("text") or "")))
             self.sched.soon(apply)
         if hasattr(fut, "add_done_callback"):
             fut.add_done_callback(finished)

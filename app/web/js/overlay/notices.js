@@ -243,7 +243,7 @@ export function hideHint() { dropHint(true); }
 // to the core while it is open (shell.web_open): arrows move the focus, Cross activates, L/R scroll, Circle closes.
 export function createWeb(params, api) {
   const hint = (name, text) => h("span.ov-web-hint", icon(name), h("span", { text }));
-  // The focus ring of pc5 around the small window (the window itself is native, from the core, and lies on top; the ring is outside)
+  // The focus ring of vorbis around the small window (the window itself is native, from the core, and lies on top; the ring is outside)
   const w = Number(params.w) || 0, hgt = Number(params.h) || 0;
   const frame = h("div.ov-web-frame", { style: w && hgt ? { width: w + "px", height: hgt + "px" } : {} });
   const el = h("div.ov-web", frame,

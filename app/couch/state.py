@@ -27,7 +27,7 @@ def initial_state() -> dict:
         "visible": True,             # False: Home not in front and overlay hidden -> pages idle
         "saver": False,              # screensaver open: the Home page idles (E99, even before the shell starts)
         # Settings that the page evaluates itself (the wiring carries them over from the config)
-        # soundPack: E104 default "couch" (the "pc5" pack only if web/sounds/pc5 exists)
+        # soundPack: E104 default "couch" (the "vorbis" pack only if web/sounds/vorbis exists)
         "ui": {"sounds": True, "soundVolume": 60, "soundPack": "couch", "reduceMotion": False, "scale": 1.0,
                "clock24h": True, "liveBackground": True, "areaScale": 100},
         "update_available": False,   # badge on the gear: a system update is waiting (E32)

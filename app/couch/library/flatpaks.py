@@ -1,7 +1,7 @@
 """Source "flatpaks" (E140): every installed Flatpak app that does not yet have a fixed tile.
 
-Request 2026-10-29: "I want Bazaar in the pc5 Launcher too; when I install something in it, it should also
-appear in the pc5 launcher." Per installation (ctx.flatpak_dirs: /var/lib/flatpak and ~/.local/share/flatpak,
+Request 2026-10-29: "I want Bazaar in the Vorbis OS too; when I install something in it, it should also
+appear in the Vorbis OS." Per installation (ctx.flatpak_dirs: /var/lib/flatpak and ~/.local/share/flatpak,
 in check mode the dummy tree) only this is read:
   <root>/app/<id>/current/active                         the app is set up (like apps.flatpak_installed)
   <root>/exports/share/applications/<id>.desktop         Name, Comment, Categories, NoDisplay, Terminal, Exec, Icon
@@ -36,7 +36,7 @@ PREFIX = "flatpak:"
 SYSTEM_ROOT = "/var/lib/flatpak"
 STEAM = "com.valvesoftware.Steam"
 # Own helper Flatpaks of Vorbis OS (none exist yet; they would never get a tile)
-OWN_PREFIXES = ("org.couch.", "io.github.pc5launcher.")
+OWN_PREFIXES = ("org.couch.", "io.github.ciphay.vorbis.")
 # Launchers and tools with the Game category: under "Apps", not as a game
 LAUNCHERS = ("net.lutris.Lutris", "com.heroicgameslauncher.hgl", "com.usebottles.bottles", "com.vysp3r.ProtonPlus",
              "net.davidotek.pupgui2", "com.github.Matoking.protontricks")

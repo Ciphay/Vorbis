@@ -1,4 +1,4 @@
-"""Steam web session for pc5's browsers (the overlay's little window and the browser): Aurelia hands over the account's cookies
+"""Steam web session for Vorbis's browsers (the overlay's little window and the browser): Aurelia hands over the account's cookies
 (`aurelia web-session`), and the user never has to log in there.
 
 The cookies are secrets: they only stay in memory (short cache) and, for the fullscreen browser, in a 0600 file that it deletes on
@@ -66,7 +66,7 @@ def fetch(timeout: float = 40.0) -> list[dict]:
 
 
 def warm() -> None:
-    """Fetches the cookies in the background (at pc5 start), so that the first page already opens logged in."""
+    """Fetches the cookies in the background (at Vorbis start), so that the first page already opens logged in."""
     threading.Thread(target=fetch, name="couch-steamweb", daemon=True).start()
 
 

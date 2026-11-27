@@ -1,6 +1,6 @@
 """Discord in the background (E139): wiring, hooked in via wiring.PARTS (as the last part).
 
-Request 2026-10-29: "Could one integrate discord into the pc5 launcher? As messages with friends, voice chat etc. like
+Request 2026-10-29: "Could one integrate discord into the Vorbis OS? As messages with friends, voice chat etc. like
 on the ps5, only as discord in the background?" – "Yes, but Discord should stay optional and be disableable". What is allowed
 and what is not is in couch/discord/__init__.py.
 

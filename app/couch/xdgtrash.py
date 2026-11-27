@@ -257,7 +257,7 @@ def delete(item_id: str, dirs: list[tuple[str, str | None]]) -> None:
             # remove_own_dir does not touch hidden folders: first rename visibly. The
             # .trashinfo moves along (E99): if the folder is left half there, it still appears under
             # its name in the list and can be put back (before: "alter Ort unbekannt")
-            hidden = "pc5-loeschen-" + uuid.uuid4().hex[:10]
+            hidden = "vorbis-loeschen-" + uuid.uuid4().hex[:10]
             moved_info = _rename_quiet(info, _info_path(trash, hidden))
             path = os.path.join(trash, "files", hidden)
             try:

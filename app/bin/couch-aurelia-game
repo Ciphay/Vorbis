@@ -169,7 +169,7 @@ def extra_game_pids():
 
 
 def game_processes():
-    """What remains under the pc5 reaper besides this helper and the processes of Aurelia itself (play, daemon): the game and the
+    """What remains under the Vorbis reaper besides this helper and the processes of Aurelia itself (play, daemon): the game and the
     rest of Wine. While the daemon is alive they descend from it; after it exits, the reaper adopts them."""
     found = tree.find_reaper(os.getpid())
     if found is None:
@@ -187,8 +187,8 @@ def game_processes():
 
 
 def kill_game(log):
-    """SIGKILL on the game and the rest of Wine (closing via pc5 is instant; repeats once on what remains). The daemon and the `play` stay: they end
-    by themselves (cloud included) when the game ends. The pc5 reaper exits only when all descendants have exited, so
+    """SIGKILL on the game and the rest of Wine (closing via vorbis is instant; repeats once on what remains). The daemon and the `play` stay: they end
+    by themselves (cloud included) when the game ends. The Vorbis reaper exits only when all descendants have exited, so
     any leftover here turns into waiting."""
     targets = game_processes() | extra_game_pids()
     if not targets:
@@ -469,10 +469,10 @@ def systemd_managed(pid):
 
 
 def stop_foreign_daemons(cmd, log):
-    """The daemon that starts the game must be a child of this helper (under the app reaper): that is how pc5 sees the game
+    """The daemon that starts the game must be a child of this helper (under the app reaper): that is how Vorbis sees the game
     window, freezes it and ends it. A daemon the core started (library reading, installation) is outside that
     tree; the game, opened by it, ran but never showed up in the console. With no Aurelia game running, any daemon
-    that already exists is stopped, and the play starts a new one here. The installation that used the old one restarts by itself (the pc5 queue)."""
+    that already exists is stopped, and the play starts a new one here. The installation that used the old one restarts by itself (the Vorbis queue)."""
     try:
         run = json.loads(subprocess.run(cmd + ["--json", "running"], stdin=subprocess.DEVNULL, capture_output=True,
                                         text=True, timeout=10).stdout or "{}")
@@ -565,7 +565,7 @@ def main(argv):
                     while proc.poll() is None and time.monotonic() < end and (game_processes() | extra_game_pids()):
                         time.sleep(0.25)
                 if proc.poll() is None:
-                    # What is left of the game after the polite request goes by force (the pc5 reaper exits only with its last
+                    # What is left of the game after the polite request goes by force (the Vorbis reaper exits only with its last
                     # descendant). Then the `play` of Aurelia, which sees the game end, gets the time to sync the cloud saves
                     # (Steam games; shortcuts have no cloud and do not wait) before it is cut off too.
                     kill_game(log)
