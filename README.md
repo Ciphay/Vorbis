@@ -1,129 +1,122 @@
 # Vorbis OS
 
-Ein Konsolen-Startbildschirm für den Spielmodus von Linux-PCs: Spiele aus Steam, GOG, Epic, itch.io, Battle.net,
-Ubisoft, Rockstar und von Emulatoren, Apps aus Flathub, ein Browser und die Einstellungen des Rechners, alles mit dem Controller.
-Er läuft in derselben Gamescope-Sitzung wie Steam Big Picture und startet Steam, wenn ein Steam-Spiel gewählt wird.
+A console-style home screen for the game mode of Linux PCs: games from Steam, GOG, Epic, itch.io, Battle.net,
+Ubisoft, Rockstar and emulators, apps from Flathub, a browser and the PC's settings, all with a controller. It runs in the same Gamescope session as
+Steam Big Picture and starts Steam when a Steam game is chosen.
 
-Kostenlos und quelloffen (GPL-3.0). Diese Fassung ist ein Vorab-Paket: Was „unbestätigt“ heißt, ist auf einem
-echten Gerät noch nicht gesehen. Die Oberfläche gibt es auf Deutsch und Englisch
-(Einstellungen › System › Systemsprache; Vorgabe nach der Systemsprache).
+Free and open source (GPL-3.0). This is a preview package: “unconfirmed” means not yet seen on a real device. The
+interface is available in English and German (Settings › System › System language; default from your system
+language).
 
-Vorbis OS ist ein unabhängiges Projekt und steht in keiner Verbindung zu Sony Interactive Entertainment oder
-Valve.
+Vorbis OS is an independent project and is not affiliated with Sony Interactive Entertainment or Valve.
 
-## Unterstützte Systeme
+## Supported systems
 
-| System | Spielmodus | Stand |
+| System | Game mode | Status |
 |---|---|---|
-| Bazzite (Fedora Atomic) | gamescope-session-plus | Hauptsystem; alles Nötige ist dabei |
-| ChimeraOS, Nobara und andere mit gamescope-session-plus | gamescope-session-plus | sollte gehen (unbestätigt) |
-| SteamOS 3 (Steam Machine, Steam Deck) | Valves gamescope-session | **Stufe 2**: Die Oberfläche braucht WebKitGTK 6.0 und PyGObject, die SteamOS sehr wahrscheinlich nicht mitbringt (unbestätigt). Dann legt `install.sh` Vorbis OS ab, hängt ihn aber nicht ein, und der Spielmodus startet weiter mit Steam. Die Laufzeit kommt mit einer späteren Fassung (Flatpak). |
-| Fedora, Arch, Ubuntu … ohne Spielmodus-Sitzung | – | geht erst mit dem Paket gamescope-session-plus (ChimeraOS-Projekt; Fedora COPR, Arch AUR) |
+| Bazzite (Fedora Atomic) | gamescope-session-plus | main system; everything needed is included |
+| ChimeraOS, Nobara and others with gamescope-session-plus | gamescope-session-plus | should work (unconfirmed) |
+| SteamOS 3 (Steam Machine, Steam Deck) | Valve's gamescope-session | **stage 2**: the interface needs WebKitGTK 6.0 and PyGObject, which SteamOS very likely lacks (unconfirmed). Then `install.sh` places Vorbis OS but does not hook it in, and game mode keeps starting Steam. The runtime will come with a later version (Flatpak). |
+| Fedora, Arch, Ubuntu … without a game mode session | – | only with the gamescope-session-plus package (ChimeraOS project; Fedora COPR, Arch AUR) |
 
-## Voraussetzungen
+## Requirements
 
-Im entpackten Ordner prüft `app/couch-home --check` (ohne etwas zu ändern), ob alles da ist: Python ab 3.10,
-GTK 4, WebKitGTK 6.0, Soup 3, PyGObject, Pillow, python-evdev, python-xlib, pyudev, vdf, PyYAML, gamescope und
-bubblewrap. Für fehlende Teile nennt es die Paketnamen deines Systems; installieren musst du sie selbst. Der
-Installer ruft nie sudo, pkexec, steamos-readonly, pacman, rpm-ostree oder ujust auf und fragt nie nach einem
-Kennwort.
+In the unpacked folder, `app/couch-home --check` checks (without changing anything) that everything is there:
+Python 3.10 or newer, GTK 4, WebKitGTK 6.0, Soup 3, PyGObject, Pillow, python-evdev, python-xlib, pyudev, vdf, PyYAML,
+gamescope and bubblewrap. For missing parts it names your system's package names; you install them yourself. The
+installer never calls sudo, pkexec, steamos-readonly, pacman, rpm-ostree or ujust and never asks for a password.
 
-## Installieren
+## Installing
 
-Im Desktop-Modus eine Konsole im entpackten Ordner öffnen und:
+In desktop mode, open a terminal in the unpacked folder and run:
 
     bash install.sh
 
-Der Installer erkennt das System, prüft die Laufzeit, legt Vorbis OS unter
-`~/.local/share/couch/releases/` ab, prüft die Kopie und fragt dann: „Beim nächsten Start des Spielmodus Vorbis OS
-Launcher verwenden?“ Nur mit Ja hängt er sich ein:
+The installer detects the system, checks the runtime, places Vorbis OS under `~/.local/share/couch/releases/`,
+checks the copy and then asks whether to use Vorbis OS the next time game mode starts. Only on yes does it hook
+itself in:
 
-- mit gamescope-session-plus über einen markierten Block in `~/.config/gamescope-session-plus/sessions.d/<client>`
-  (oder eine eigene Datei mit genau diesem Block),
-- auf SteamOS über die Ergänzungsdatei `~/.config/systemd/user/steam-launcher.service.d/50-pc5-launcher.conf`.
+- with gamescope-session-plus through a marked block in `~/.config/gamescope-session-plus/sessions.d/<client>` (or
+  an own file containing exactly that block),
+- on SteamOS through the drop-in `~/.config/systemd/user/steam-launcher.service.d/50-pc5-launcher.conf`.
 
-Schalter: `--yes` (keine Fragen; eingehängt wird dann nur mit `--hook`), `--hook`, `--no-hook`, `--dry-run` (nur
-zeigen, was geschähe), `--status`, `--rollback`, `--no-network` (der Installer lädt ohnehin nichts).
+Options: `--yes` (no questions; hooks in only with `--hook`), `--hook`, `--no-hook`, `--dry-run` (only show what
+would happen), `--status`, `--rollback`, `--no-network` (the installer downloads nothing anyway).
 
-## Erster Start
+## First start
 
-Beim nächsten Start des Spielmodus kommt nach der Startanimation der Einrichtungs-Assistent: Spiele-Ort, Shops,
-Konsolen und Apps. Emulatoren und Apps installiert er nur nach deiner Bestätigung, nur mit `flatpak --user` von
-Flathub. BIOS-Dateien, Schlüssel, Firmware und Spiele bringst du selbst mit; Vorbis OS lädt nichts davon.
+The next time game mode starts, the setup assistant follows the start animation: game location, stores, consoles
+and apps. It installs emulators and apps only after you confirm, only with `flatpak --user` from Flathub. BIOS files,
+keys, firmware and games are yours to bring; Vorbis OS never downloads any of them.
 
-## Zurück zu Steam
+## Back to Steam
 
-- Am Controller PS + Create + Options 5 Sekunden halten: Steam Big Picture startet.
-- Startet Vorbis OS dreimal nicht, nimmt die Sitzung von selbst die vorige Fassung und danach reines Steam.
-- Im Desktop-Modus: Eintrag „Vorbis OS – Spielmodus aus“ (Notschalter `~/.config/couch/disabled`), zurück mit
-  „Vorbis OS – Spielmodus an“. „Vorbis OS – Zustand“ zeigt Fassung, Sicherungen und Haken.
-- `bash uninstall.sh` entfernt den Haken ganz.
+- Hold PS + Create + Options on the controller for 5 seconds: Steam Big Picture starts.
+- If Vorbis OS fails to start three times, the session takes the previous version and then plain Steam.
+- In desktop mode: the entry “Vorbis OS – game mode off” (kill switch `~/.config/couch/disabled`), back with “Vorbis OS
+  Launcher – game mode on”. “Vorbis OS – status” shows version, safeguards and hook.
+- `bash uninstall.sh` removes the hook completely.
 
-## Der Spielmodus startet nicht
+## Game mode does not start
 
-1. In den Desktop-Modus wechseln (auf SteamOS: Ein/Aus-Taste halten, „Zum Desktop wechseln“; auf Bazzite im
-   Anmeldebildschirm die Plasma-Sitzung wählen).
-2. „Vorbis OS – Spielmodus aus“ starten. Der nächste Spielmodus ist reines Steam.
-3. Mit „Vorbis OS – Zustand“ nachsehen, was los ist; Protokolle liegen in `~/.local/state/couch/`
-   (`supervisor.log`, `home.log`).
-4. Fehlt etwas oder ist eine Datei kaputt, startet die Sitzung ohnehin Steam: Der Haken prüft vor jedem Start, ob
-   der Einstieg da und lesbar ist.
+1. Switch to desktop mode (on SteamOS: hold the power button, “Switch to Desktop”; on Bazzite choose the Plasma
+   session at the login screen).
+2. Run “Vorbis OS – game mode off”. The next game mode is plain Steam.
+3. Check “Vorbis OS – status”; logs are in `~/.local/state/couch/` (`supervisor.log`, `home.log`).
+4. If a file is missing or broken, the session starts Steam anyway: the hook checks the entry before every start.
 
-## Aktualisieren und zurück zur vorigen Fassung
+## Updating and rolling back
 
-Ab 0.3.1 aktualisiert sich Vorbis OS selbst: Er schaut einmal am Tag auf GitHub nach und meldet eine neue
-Fassung mit einer Mitteilung. Einstellungen › Updates › Vorbis OS › „Aktualisieren“ (vor 0.4.0: Einstellungen ›
-System › Updates) lädt das Paket von
-GitHub, prüft die Prüfsumme und ruft diesen Installer auf (`install.sh --yes`); die neue Fassung gilt nach „Neu
-starten“. Die tägliche Suche lässt sich auf derselben Seite ausschalten.
+From 0.3.1 on, Vorbis OS updates itself: it checks GitHub once a day and shows a notification when there is a new
+version. Settings › Updates › Vorbis OS › "Update" (before 0.4.0: Settings › System › Updates) downloads the package from GitHub, verifies its
+checksum and runs this installer (`install.sh --yes`); the new version starts after "Restart". Turn the daily check
+off on the same page.
 
-Von Hand installierst du eine neuere Fassung genauso mit `bash install.sh`. Sie kommt neben die alte, wird geprüft und erst
-dann eingeschaltet; Einstellungen bleiben. Haken-Dateien ersetzt der Installer nur, wenn sie sich geändert haben
-und du sie nicht selbst bearbeitet hast. `bash install.sh --rollback` schaltet auf die vorige Fassung zurück.
+You can also install a newer version the same way with `bash install.sh`. It is placed next to the old one, checked and only then
+switched on; settings stay. Hook files are replaced only when they changed and you did not edit them yourself.
+`bash install.sh --rollback` switches back to the previous version.
 
-## Deinstallieren
+## Uninstalling
 
     bash uninstall.sh
 
-Entfernt den Block bzw. die eigene Datei in `sessions.d` (nur, wenn sie unverändert sind), die Ergänzungsdatei auf
-SteamOS, die Desktop-Einträge und alle Fassungen. Einstellungen, Bibliothek und Zustand bleiben, außer mit
-`--purge-data`: Dann kommen `~/.config/couch`, `~/.local/share/couch`, `~/.local/state/couch`, `~/.cache/couch` und
-die WirePlumber-Regel von Vorbis OS in den Papierkorb. Nie angefasst werden `~/Games` (Spiele, Prefixe,
-Sicherungen), Steam-Dateien, Proton-Versionen, Downloads und Flatpaks; die vom Assistenten installierten Flatpaks
-nennt `uninstall.sh` mit dem Befehl zum Selbstentfernen (`flatpak uninstall --user <id>`).
+Removes the block or the own file in `sessions.d` (only if unchanged), the drop-in on SteamOS, the desktop entries
+and all versions. Settings, library and state stay, except with `--purge-data`: then `~/.config/couch`,
+`~/.local/share/couch`, `~/.local/state/couch`, `~/.cache/couch` and Vorbis OS's WirePlumber rule go to the
+trash. Never touched: `~/Games` (games, prefixes, backups), Steam files, Proton versions, downloads and Flatpaks;
+`uninstall.sh` lists the Flatpaks the assistant installed with the command to remove them yourself
+(`flatpak uninstall --user <id>`).
 
-## Was aus dem Netz nachgeladen wird
+## What is downloaded later
 
-Nur, wenn du es in der Konsole anstößt: legendary (GPL-3.0) für Epic-Spiele, umu-launcher (GPL-3.0) für
-Windows-Spiele, Proton-Varianten (Proton-CachyOS, GE-Proton) von GitHub, Microsofts XAudio2 für einzelne Spiele
-(unter Microsofts Lizenz), Emulatoren und Apps von Flathub. Nichts davon liegt im Paket.
+Only when you start it in the console: legendary (GPL-3.0) for Epic games, umu-launcher (GPL-3.0) for Windows games,
+Proton variants (Proton-CachyOS, GE-Proton) from GitHub, Microsoft's XAudio2 for some games (under Microsoft's
+license), emulators and apps from Flathub. None of it is in the package.
 
-## Datenschutz
+## Privacy
 
-Keine Telemetrie. Anmeldungen bei Shops laufen im eingebauten Browser; Schlüssel und Anmeldedaten liegen nur auf
-deinem Rechner (Dateien mit Rechten 0600).
+No telemetry. Store sign-ins run in the built-in browser; keys and credentials stay on your PC (files with mode 0600).
 
-## Systemfreigaben
+## System permissions
 
-Ein paar Einstellungen am System brauchen dein Kennwort (sudo), etwa damit das Touchpad des DualSense in Spielen
-nicht zugleich die Maus bewegt. Die richtest du, wenn du willst, im Vorbis OS unter Einstellungen › System ›
-Systemfreigaben mit dem Controller ein. Dort steht jede Freigabe mit Erklärung; sie lässt sich wieder entfernen.
-Das Kennwort geht nur an sudo und wird nirgends gespeichert. Ohne Freigaben läuft Vorbis OS trotzdem.
+A few system settings need your password (sudo), for example so that the DualSense touchpad does not also move
+the mouse in games. If you want them, set them up inside Vorbis OS under Einstellungen › System ›
+Systemfreigaben with the controller. Each one is explained there and can be removed again. The password only goes
+to sudo and is never stored. Vorbis OS works without them.
 
-## Lizenz
+## License
 
-Copyright (C) 2026 Die Autoren von Vorbis OS
+Copyright (C) 2026 The Vorbis OS authors
 
-Dieses Programm ist freie Software: Du kannst es unter den Bedingungen der GNU General Public License, Version 3,
-wie von der Free Software Foundation veröffentlicht, weitergeben und/oder ändern. Es wird in der Hoffnung
-verbreitet, dass es nützlich ist, aber OHNE JEDE GEWÄHRLEISTUNG, sogar ohne die implizite Gewährleistung der
-MARKTREIFE oder der EIGNUNG FÜR EINEN BESTIMMTEN ZWECK. Den vollständigen Text findest du in `LICENSE`
-(maßgeblich ist das englische Original).
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, version 3. It is distributed in the hope that it will be
+useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+PURPOSE. See `LICENSE` for the full text.
 
-Fremde Teile behalten ihre eigenen Lizenzen: `THIRD-PARTY.md`.
+Third-party parts keep their own licenses: `THIRD-PARTY.md`.
 
-## Marken
+## Trademarks
 
-PlayStation, PS5 und DualSense sind Marken von Sony Interactive Entertainment. Steam und Steam Deck sind Marken
-der Valve Corporation. Alle anderen Marken gehören ihren Inhabern. Sie werden hier nur genannt, um die Geräte und
-Dienste zu bezeichnen, mit denen Vorbis OS zusammenarbeitet.
+PlayStation, PS5 and DualSense are trademarks of Sony Interactive Entertainment. Steam and Steam Deck are
+trademarks of Valve Corporation. All other trademarks belong to their owners. They are only named to identify the
+devices and services Vorbis OS works with.
