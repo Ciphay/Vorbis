@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Vorbis OS – Deinstallieren
+Name[en]=Vorbis OS – uninstall
+Name[pt_BR]=Vorbis OS – Desinstalar
+Name[pt]=Vorbis OS – Desinstalar
+Comment=Entfernt Vorbis OS. Spiele, Steam und Einstellungen bleiben.
+Comment[en]=Removes Vorbis OS. Games, Steam and settings stay.
+Comment[pt_BR]=Remove o Vorbis OS. Jogos, Steam e configurações permanecem.
+Comment[pt]=Remove o Vorbis OS. Jogos, Steam e configurações permanecem.
+Exec=@CTL@ uninstall
+Icon=applications-games
+Terminal=true
+Categories=Game;

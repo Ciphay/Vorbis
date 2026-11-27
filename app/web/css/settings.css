@@ -1,0 +1,122 @@
+/* Settings (07 section 4): root as one centered list with icons, each section
+   in two columns (sections on the left, rows on the right). Plus additions to the row building blocks
+   (rows.js, picker.js, dialog.js) and "Check display area". Numeric values: tokens.css. */
+.settings { background: var(--g-settings); }
+.set-title { position: absolute; left: var(--m-head); top: var(--set-title-top); max-width: var(--set-title-w); font-size: var(--fs-display);
+  font-weight: var(--w-light); line-height: var(--set-title-lh); }
+/* Way back to the parent page ("Settings › Sound"), small above the title */
+.set-crumb { position: absolute; left: var(--m-head); top: var(--set-crumb-top); max-width: var(--set-title-w);
+  font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-3); }
+
+/* left list: sections */
+.set-left { position: absolute; left: var(--set-left-x); top: var(--set-left-top); width: var(--set-left-w); }
+.set-left .rows { height: var(--set-left-view); }
+.rows.is-left .row { min-height: var(--set-left-row); padding: 0 var(--set-left-pad); }
+.rows.is-left .row::before, .rows.is-left .row-side { display: none; }
+.rows.is-left .row-label { color: var(--c-text-2); }
+.rows.is-left .row.is-focus .row-label, .rows.is-left .row.is-selected .row-label { color: var(--c-text); }
+.rows.is-left .row.is-focus .row-label { white-space: nowrap; display: block; }
+.rows.is-left .row.is-selected { background: var(--c-hover); }
+/* Badge on the "System" section while a system update is available */
+.rows.is-left .row.has-dot::before { display: block; left: auto; right: var(--set-dot-right); top: 50%; bottom: auto; width: var(--set-dot); height: var(--set-dot);
+  border-radius: 50%; background: var(--c-accent); opacity: 1; transform: translateY(-50%); }
+
+/* Root (07 4.1): one column, centered at x≈296…1622, rows 100 high, white icon (40) at
+   x≈328, text from x≈396; focus as a lightened box across the whole row */
+.set-root { position: absolute; left: var(--set-root-left); top: var(--set-root-top); width: var(--set-root-w); }
+.set-root .rows { height: var(--set-root-view); }
+.rows.is-root .row { min-height: var(--set-root-row); padding: 0 var(--set-root-pad); gap: var(--set-root-gap); }
+.rows.is-root .row-icon { font-size: var(--ic-list); }
+.rows.is-root .row-side { display: none; }
+/* Badge on "System" (update ready); ::before and ::after of the row belong to the divider and focus ring */
+.rows.is-root .row.has-dot .row-main::after { content: ""; position: absolute; right: var(--set-dot-right); top: 50%; width: var(--set-dot); height: var(--set-dot);
+  border-radius: 50%; background: var(--c-accent); transform: translateY(-50%); }
+.set-root-scroll { left: var(--set-root-scroll-x); top: var(--set-root-top); }
+
+/* Page of a section and its subpages share background and left column: when switching
+   between them, only the title and the right column change. The screen underneath stays opaque for that,
+   the upper one fades over without scaling; the right column comes in from the right (07 section 7). */
+.screen.settings.is-two.is-leave, .screen.settings.is-two.is-back-enter { --fx-o: 1; --fx-s: 1; }
+.screen.settings.is-sub.is-enter, .screen.settings.is-sub.is-back-leave { --fx-s: 1; }
+.settings.is-sub .set-right { transform: translate(var(--fx-x), 0); transition: --fx-x var(--t-sub) var(--ease-out); }
+.settings.is-sub.is-enter .set-right { --fx-x: var(--shift-sub); }
+/* On a page the areas on the left are only signposts: the own one stays marked */
+.settings.is-sub .rows.is-left .row:not(.is-selected) .row-label { color: var(--c-text-3); }
+
+/* right column: rows. The box extends beyond the text by the inner padding (text at x=672…1732) */
+.set-right { position: absolute; left: calc(var(--set-right-x) - var(--row-pad)); top: var(--set-right-top); width: calc(var(--set-right-w) + 2 * var(--row-pad)); }
+.set-right .rows { height: var(--set-right-view); }
+.set-scroll { left: var(--scroll-x); top: var(--set-right-top); }
+
+/* ------------------------------------------------------------------ Rows (rows.js): additions */
+/* Placeholder of a loading list: text only after 300 ms (rows.js sets the is-waiting class) */
+.row.is-loading::before { display: none; }
+.row.is-loading .row-label { color: var(--c-text-3); opacity: var(--fx-o); transition: --fx-o var(--t-focus) var(--ease-out); }
+.rows.is-waiting .row.is-loading .row-label { --fx-o: 0; transition: none; }
+/* In focus, the name may wrap to two lines on a settings page, the sub-line
+   always on three (notifications in the Control Center) */
+.set-right .row.is-focus .row-label { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.row.is-focus .row-note { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+/* Value truncated on the right, shown in full below it when focused */
+.row-full { margin-top: var(--row-hint-gap); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-2);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+/* Like the hint: collapsed by default, opened with .is-open on focus; both ways run as transitions (rows.js) */
+.row-full { max-height: 0; opacity: 0; margin-top: 0;
+  transition: max-height var(--t-expand) var(--ease-std), margin-top var(--t-expand) var(--ease-std), opacity var(--t-expand) var(--ease-std); }
+.row-full.is-open { max-height: calc(3 * var(--lh-caption)); opacity: 1; margin-top: var(--row-hint-gap); }
+.row-value.is-none { color: var(--c-text-3); }
+/* Action whose response is still pending */
+.row.is-busy .row-label { opacity: var(--o-dim); }
+/* Locked, but with an explanation: focusable for reading */
+.row.is-off .toggle, .row.is-off .row-chevron { opacity: var(--o-dim); }
+/* Value next to the slider may be wider than the default ("200 nits") */
+.slider-val { width: auto; min-width: var(--slider-val-w); }
+.row.is-off .slider-val { color: var(--c-text-off); }
+
+/* ------------------------------------------------------------------ Picker (picker.js): explanation per value */
+.picker-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.picker-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.picker-text > small { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-item.has-note { padding-top: var(--picker-note-pad); padding-bottom: var(--picker-note-pad); }
+/* Marquee on focus (picker.js marquee): once to the end, then it stops */
+.picker-label .mq { transition: --fx-x var(--mq-t, 0s) linear; }
+.picker-label.is-mq { text-overflow: clip; }
+.picker-label.is-mq .mq { display: inline-block; --fx-x: var(--mq-x, 0px); transform: translate(var(--fx-x), 0); }
+
+/* ------------------------------------------------------------------ Dialog (dialog.js): paragraph, countdown, many buttons */
+.dialog-detail { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-3); white-space: pre-line; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.dialog-count { display: flex; align-items: center; gap: var(--dialog-btn-gap); }
+.dialog-count-text { flex: none; font-variant-numeric: tabular-nums; }
+.dialog-timer { flex: none; width: var(--dialog-timer-w); height: var(--progress-h); border-radius: var(--progress-r); background: var(--c-slider-rest); overflow: hidden; }
+.dialog-timer > i { display: block; height: 100%; background: var(--c-text-2); transform-origin: left center; transform: scaleX(var(--fx-s)); }
+.dialog-timer.is-running > i { --fx-s: 0; transition: --fx-s var(--d, 0s) linear; }
+html.reduce-motion .dialog-timer { display: none; }
+.dialog-buttons.is-stack { flex-direction: column; align-items: stretch; }
+.dialog-buttons.is-stack .btn { flex: none; width: auto; max-width: none; }
+
+/* ------------------------------------------------------------------ "What's new" (E133, components/update-notes.js)
+   Panel for paging like the description in the store: the box clips, the content scrolls via --scroll */
+.un-box { height: var(--dialog-log-h); overflow: hidden; position: relative; }
+.un-body { display: flex; flex-direction: column; gap: var(--dialog-gap);
+  --fx-y: calc(-1 * var(--scroll, 0px)); transform: translate3d(0, var(--fx-y), 0); transition: --fx-y var(--t-focus) var(--ease-out); }
+.un-head { font-size: var(--fs-value); line-height: var(--lh-value); font-weight: var(--w-strong); color: var(--c-text); }
+.un-note { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-3); }
+.un-text { margin-top: var(--row-hint-gap); font-size: var(--fs-value); line-height: var(--lh-value); color: var(--c-text-2);
+  white-space: pre-line; overflow-wrap: anywhere; }
+html.reduce-motion .un-body { transition: none; }
+
+/* ------------------------------------------------------------------ Check display area */
+.area { background: var(--c-bg); }
+.area-frame { position: absolute; inset: 0; border: var(--area-line) solid var(--c-area-line); }
+.area-mark { position: absolute; width: var(--area-mark); height: var(--area-mark); border: var(--area-mark-w) solid var(--c-text); }
+.area-mark.is-tl { left: 0; top: 0; border-right: 0; border-bottom: 0; }
+.area-mark.is-tr { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+.area-mark.is-bl { left: 0; bottom: 0; border-right: 0; border-top: 0; }
+.area-mark.is-br { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+.area-box { position: absolute; left: 50%; top: 50%; width: var(--area-box-w); transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: var(--area-gap); text-align: center; }
+.area-title { font-size: var(--fs-display); line-height: var(--set-title-lh); }
+.area-text { font-size: var(--fs-value); line-height: var(--lh-value); color: var(--c-text-2); overflow-wrap: anywhere; }
+.area-text.is-second { color: var(--c-text-3); }
+.area-size { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-3); }

@@ -1,0 +1,66 @@
+#!/usr/bin/python3
+"""couch-vacuumtube-prep: switches off VacuumTube's own controller polling (blueprint E54).
+
+couch translates the pad for YouTube itself into arrow keys, Enter and Escape. If VacuumTube
+also reads the pad itself (or Steam's virtual pad, when Steam runs in the desktop app),
+every direction arrives twice (seen on the TV 2026-10-15: "always moves 2 steps").
+
+Changes only "controller_support" in ~/.var/app/rocks.shy.VacuumTube/config/VacuumTube/config.json,
+all other values stay as they are. If the file is missing (VacuumTube never ran), it is created
+with just this one value; VacuumTube fills in the rest itself.
+
+Runs as prelaunch before every YouTube start. Path for testing: COUCH_VACUUMTUBE_CONFIG; in
+check mode (COUCH_TEST_ROOT or COUCH_TEST=1) it does nothing without this setting.
+Always returns 0: a preliminary command must not prevent the start.
+"""
+import json
+import os
+import sys
+
+KEY = "controller_support"
+
+
+def config_path() -> str | None:
+    given = os.environ.get("COUCH_VACUUMTUBE_CONFIG")
+    if given:
+        return given
+    if os.environ.get("COUCH_TEST_ROOT") or os.environ.get("COUCH_TEST") == "1":
+        return None                     # check mode (like paths.test_mode): never the real file
+    return os.path.expanduser("~/.var/app/rocks.shy.VacuumTube/config/VacuumTube/config.json")
+
+
+def main() -> int:
+    path = config_path()
+    if not path:
+        print("couch-vacuumtube-prep: check mode, nothing changed")
+        return 0
+    data = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            print("couch-vacuumtube-prep: %s is not an object, left unchanged" % path)
+            return 0
+    except FileNotFoundError:
+        data = {}
+    except (OSError, ValueError) as e:
+        print("couch-vacuumtube-prep: %s not readable (%s), left unchanged" % (path, e))
+        return 0
+    if data.get(KEY) is False:
+        return 0
+    data[KEY] = False
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".couch-neu"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=4)
+            f.write("\n")
+        os.replace(tmp, path)
+        print("couch-vacuumtube-prep: VacuumTube's own controller polling switched off")
+    except OSError as e:
+        print("couch-vacuumtube-prep: %s not writable (%s)" % (path, e))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

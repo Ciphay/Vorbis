@@ -1,0 +1,23 @@
+#!/usr/bin/bash
+# couch-terminal – the console's terminal for Claude Code (blueprint E72): WebKit window with xterm.js
+# for the TV, operated with the pad as fixed keys (padmouse, profile "term").
+# Starts as an app under the console's reaper on Xwayland 1 (the AppManager sets DISPLAY).
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"      # <release>/app/bin
+app="$(dirname "$here")"
+
+# As with the browser: WebKit ticks off a timer (otherwise 2 fps after Gamescope's HDR switch),
+# Gamescope's Vulkan layer is for games, not for GTK
+export WEBKIT_FORCE_VBLANK_TIMER=1
+export DISABLE_GAMESCOPE_WSI=1
+export GDK_BACKEND=x11
+# 4K: text and bars twice as large
+if [[ -z "${GDK_SCALE:-}" && -n "${COUCH_TERM_SCALE:-}" ]]; then
+  export GDK_SCALE="$COUCH_TERM_SCALE"
+fi
+
+py="${COUCH_PYTHON:-}"
+if [[ -z "$py" ]]; then
+  if [[ -x /usr/bin/python3 ]]; then py=/usr/bin/python3; else py=python3; fi
+fi
+export PYTHONPATH="$app${PYTHONPATH:+:$PYTHONPATH}"
+exec "$py" -B -m couch.terminal "$@"

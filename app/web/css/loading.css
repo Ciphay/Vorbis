@@ -1,0 +1,31 @@
+/* Ladebild beim Start (07 Abschnitt 6.6). Zahlenwerte: tokens.css. */
+.loading { background: var(--g-loading); display: flex; flex-direction: column; align-items: center; }
+.load-cover { position: relative; flex: none; margin-top: var(--load-cover-top); width: var(--load-cover); height: var(--load-cover); border-radius: var(--load-cover-r);
+  overflow: hidden; box-shadow: var(--shadow-panel); opacity: var(--fx-o); transform: scale(var(--fx-s)); animation: load-in var(--t-launch) var(--ease-std) both; }
+.load-cover .art.is-sys > .ic { font-size: var(--ic-notice); }
+@keyframes load-in { from { --fx-o: 0; --fx-s: var(--load-scale-from); } to { --fx-o: 1; --fx-s: 1; } }
+.load-title { margin-top: var(--load-title-gap); max-width: var(--load-w); text-align: center; font-size: var(--fs-body); line-height: var(--lh-body); }
+.load-text { margin-top: var(--load-text-gap); max-width: var(--load-w); min-height: var(--load-text-h); text-align: center; font-size: var(--fs-value); line-height: var(--lh-value); color: var(--c-text-2); }
+.load-bar { margin-top: var(--load-bar-top); width: var(--load-bar-w); flex: none; }
+/* Progress bar without a known state: a piece travels (transform only) */
+.progress.is-busy > i { width: var(--busy-part); transform: translateX(-100%); animation: busy var(--t-busy) var(--ease-std) infinite; }
+@keyframes busy { from { transform: translateX(-100%); } to { transform: translateX(var(--busy-end)); } }
+/* "Reduce motion" stops every animation; the piece would then stand at the far left outside, and the
+   bar would look empty (E52 explicitly allows the progress bar). Instead filled in a muted way (E99) */
+html.reduce-motion .progress.is-busy > i { width: 100%; transform: none; opacity: var(--o-dim); }
+.load-hint { right: auto; left: 0; width: 100%; justify-content: center; bottom: var(--load-hint-bottom); }
+/* Background of the game, strongly toned down (stands still: the loading screen stays calm) */
+@keyframes load-hero-in { from { opacity: 0; } to { opacity: var(--o-load-hero); } }
+.load-hero { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: var(--o-load-hero); }
+.loading > :not(.load-hero) { position: relative; }
+.loading > .load-hint { position: absolute; }
+/* Hint at the handover to Steam: how to get back */
+.load-note { margin-top: var(--load-note-gap); max-width: var(--load-note-w); text-align: center; font-size: var(--fs-value); line-height: var(--lh-value); color: var(--c-text); }
+
+/* Under a running game, or while it has no window for a moment, the launch screen keeps only its picture; the texts fade out */
+.loading .load-title, .loading .load-text, .loading .load-bar, .loading .load-note, .loading .load-hint { transition: opacity var(--t-screen) var(--ease-std); }
+.loading.is-art-only .load-title, .loading.is-art-only .load-text, .loading.is-art-only .load-bar, .loading.is-art-only .load-note,
+.loading.is-art-only .load-hint { opacity: 0; pointer-events: none; }
+/* Under a running game: only the background art. The cover square fades out when the game takes over. */
+.load-cover { transition: opacity var(--t-screen) var(--ease-std); }
+.loading.is-under .load-cover { opacity: 0; animation: none; }

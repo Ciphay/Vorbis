@@ -1,0 +1,104 @@
+/* Store (blueprint E68). Numeric values: tokens.css. Overview like the library (header, tabs),
+   grid of landscape tiles; a game's page with a large image like the Hub. */
+/* Header row next to the heading: shops on the left, genre and sign-in on the right. One row (E100): with
+   seven shops the chosen genre is truncated rather than having the buttons overlap the shops */
+.st-top { position: absolute; left: var(--st-stores-x); right: var(--m-content); top: var(--st-account-top); height: var(--btn-h);
+  display: flex; align-items: center; gap: var(--st-top-gap); }
+/* Shop selection: Steam | GOG | … | itch.io */
+.st-stores { display: flex; flex: none; gap: var(--st-stores-gap); }
+.st-store { height: var(--st-store-h); padding: 0 var(--st-store-pad); border-radius: var(--st-store-h); --r: var(--st-store-h);
+  background: var(--c-st-fact); color: var(--c-text-2); font-size: var(--fs-value); font-weight: var(--w-strong); line-height: var(--st-store-h); }
+.st-store.is-active { background: var(--c-btn); color: var(--c-btn-text); }
+/* Top right in the shop-selection row (centered to it): genre (E70) and sign-in. At the height of the tabs
+   they covered the rightmost tabs when there were many (Epic: seven) (wish 2026-10-19) */
+.st-head-btns { display: flex; flex: 0 1 auto; min-width: 0; margin-left: auto; gap: var(--btn-gap); }
+/* Chosen genre: at most this wide, otherwise truncated (the shops on the left need the space, E94) */
+.st-genre .btn-label { max-width: var(--st-genre-max); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.store .st-account, .store .st-genre { gap: var(--st-account-gap); min-width: 0; padding: 0 var(--st-account-pad); }
+.store .st-account.is-in, .store .st-genre.is-in { color: var(--c-text-2); }
+.store .st-genre { flex: 0 1 auto; }
+.st-view { position: absolute; left: calc(var(--m-content) - var(--lib-clip-margin)); right: calc(var(--m-content) - var(--lib-clip-margin));
+  top: calc(var(--lib-grid-top) - var(--lib-clip-margin)); bottom: 0; overflow: hidden; }
+.st-grid { position: absolute; left: var(--lib-clip-margin); top: var(--lib-clip-margin); display: grid;
+  grid-template-columns: repeat(var(--st-cols), var(--st-card-w)); gap: var(--st-gap);
+  --fx-y: calc(var(--top, 0) * -1 * var(--st-pitch)); transform: translate3d(0, var(--fx-y), 0); transition: --fx-y var(--t-row) var(--ease-out), opacity var(--t-focus) var(--ease-std); will-change: transform; }
+/* When switching store or tab the old content fades out before being replaced; the new cards enter with a fade */
+.st-grid.is-swapping { opacity: 0; }
+/* Loading skeleton: empty cards pulsing, in the same grid as the list */
+.st-skel { position: absolute; left: var(--lib-clip-margin); top: var(--lib-clip-margin); display: grid; pointer-events: none;
+  grid-template-columns: repeat(var(--st-cols), var(--st-card-w)); gap: var(--st-gap); opacity: 0; transition: opacity var(--t-expand) var(--ease-std); }
+.st-skel.is-on { opacity: 1; }
+.st-skel-card { animation: st-skel-pulse 1.4s var(--ease-std) infinite; animation-delay: var(--st-skel-delay, 0ms); }
+.st-skel-card .st-img { background: rgba(255,255,255,.06); }
+.st-skel-line { position: absolute; left: var(--st-pad); right: var(--st-pad); top: calc(var(--st-img-h) + var(--st-name-top)); height: 1.6rem; border-radius: .8rem; background: rgba(255,255,255,.08); }
+.st-skel-line.is-short { top: calc(var(--st-img-h) + var(--st-name-top) + 3.4rem); right: 45%; }
+@keyframes st-skel-pulse { 0%, 100% { opacity: .35; } 50% { opacity: .8; } }
+/* No overflow: hidden on the tile: the focus ring sits outside and would be clipped (E69) */
+.st-card { position: relative; width: var(--st-card-w); height: var(--st-card-h); border-radius: var(--card-r); --r: var(--card-r);
+  background: var(--c-tile-sys-solid); opacity: var(--fx-o); transition: --fx-o var(--t-expand) var(--ease-std) var(--st-delay, 0ms); }
+.st-card.is-arriving { --fx-o: 0; }
+.st-img { position: relative; width: 100%; height: var(--st-img-h); background: var(--c-black); overflow: hidden;
+  border-radius: var(--card-r) var(--card-r) 0 0; }
+.st-img > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--t-expand) var(--ease-std); }
+.st-card.has-pic .st-img > img { opacity: 1; }
+.st-ph { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: var(--st-pad);
+  font-size: var(--fs-value); font-weight: var(--w-strong); text-align: center; color: var(--c-text-2); }
+.st-card.is-noimg .st-ph { display: flex; }
+.st-card.is-noimg .st-img > img { display: none; }
+/* itch.io (E100): cover 315x250 whole (contain), behind it the same image blurred and darker */
+.st-name { position: absolute; left: var(--st-pad); right: var(--st-pad); top: calc(var(--st-img-h) + var(--st-name-top)); font-size: var(--fs-value); line-height: var(--lh-value); overflow: hidden; }
+.st-price-row { position: absolute; left: var(--st-pad); right: var(--st-pad); bottom: var(--st-pad); display: flex; align-items: center; gap: var(--mark-gap);
+  font-size: var(--fs-caption); line-height: var(--lh-caption); white-space: nowrap; }
+.st-disc { padding: 0 var(--tile-badge-pad); border-radius: var(--badge-r); background: var(--c-st-disc); color: var(--c-st-disc-text); font-weight: var(--w-strong); }
+.st-old { color: var(--c-text-3); text-decoration: line-through; }
+.st-price { font-weight: var(--w-strong); }
+.st-flag { position: absolute; left: var(--st-pad); top: var(--st-pad); height: var(--tile-badge-h); padding: 0 var(--tile-badge-pad); border-radius: var(--badge-r);
+  background: var(--c-flag); font-size: var(--tile-badge-fs); font-weight: var(--w-strong); line-height: var(--tile-badge-h); }
+.st-flag[data-kind="installed"] { background: var(--c-st-installed); color: var(--c-st-installed-text); }
+.st-flag[data-kind="loading"] { background: var(--c-accent); }
+/* "Try again" card at the end of a list whose page did not arrive (E99): the reason below it */
+.st-retry .st-img { display: flex; align-items: center; justify-content: center; background: none; font-size: var(--ic-tile); color: var(--c-text-2); }
+.st-retry-why { position: absolute; left: var(--st-pad); right: var(--st-pad); bottom: var(--st-pad); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-3); }
+.st-retry.is-busy .st-img { opacity: var(--o-dim); }
+
+/* A game's page */
+.store-item { background: var(--g-library); overflow: hidden; }
+.st-hero { position: absolute; left: 0; top: 0; width: 100%; height: var(--st-hero-h); object-fit: cover; }
+.st-shade { position: absolute; inset: 0; background: var(--g-st-shade); }
+.st-page { position: absolute; left: var(--m-content); right: var(--m-content); top: var(--st-page-top);
+  transform: translate3d(0, var(--fx-y), 0); transition: --fx-y var(--t-row) var(--ease-out); }
+.st-page.is-lower { --fx-y: calc(-1 * var(--st-lower-shift)); }
+.st-title { max-width: var(--st-text-w); font-size: var(--fs-display); line-height: var(--lh-display); font-weight: var(--w-strong); }
+.st-short { max-width: var(--st-text-w); margin-top: var(--st-gap-s); font-size: var(--fs-value); line-height: var(--lh-value); color: var(--c-text-2); }
+.st-price-big { display: flex; align-items: center; gap: var(--mark-gap); margin-top: var(--st-gap-s); min-height: var(--lh-body); font-size: var(--fs-body); }
+.st-buttons { display: flex; align-items: center; gap: var(--btn-gap); margin-top: var(--st-gap-s); }
+.st-main { min-width: var(--btn-w); }
+.st-note { max-width: var(--st-text-w); margin-top: var(--st-gap-s); min-height: var(--lh-caption); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-3); }
+.st-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--st-gap-s) var(--st-gap); margin-top: var(--st-gap); max-width: var(--st-facts-w); }
+.st-fact { display: flex; flex-direction: column; min-width: 0; padding: var(--st-pad); border-radius: var(--card-r); background: var(--c-st-fact); }
+.st-fact > span { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--c-text-3); }
+.st-fact > b { font-size: var(--fs-value); line-height: var(--lh-value); font-weight: var(--w-strong); }
+.st-lower { margin-top: var(--st-gap); }
+.st-sub { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-3); margin-bottom: var(--st-gap-s); }
+.st-shots { display: grid; grid-template-columns: repeat(4, var(--st-shot-w)); gap: var(--st-gap-s); }
+/* Without overflow: hidden: the focus ring sits outside (::after with negative margin) and would otherwise be
+   cut off entirely (wish 2026-10-21: no highlight in the screenshots); the image rounds itself off */
+.st-shot { width: var(--st-shot-w); height: var(--st-shot-h); border-radius: var(--card-r); --r: var(--card-r); background: var(--c-black); }
+.st-shot > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.st-more { gap: var(--st-account-gap); }
+.st-about-box { height: var(--dialog-log-h); overflow: hidden; position: relative; }
+.st-about { font-size: var(--fs-value); line-height: var(--lh-value); color: var(--c-text-2); white-space: pre-line;
+  --fx-y: calc(-1 * var(--scroll, 0px)); transform: translate3d(0, var(--fx-y), 0); transition: --fx-y var(--t-focus) var(--ease-out); }
+/* Trailer (E132): muted in the header image, same size as the image, without the Hub's darkening (the page has .st-shade) */
+.store-item > .trailer { bottom: auto; height: var(--st-hero-h); background: none; }
+.store-item > .trailer > .trailer-dim { display: none; }
+/* "Trailer" tile before the images: play icon and name at the bottom */
+.st-trailer { position: relative; }
+.st-trailer-mark { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: var(--st-account-gap);
+  padding: var(--st-pad); border-radius: 0 0 var(--card-r) var(--card-r); background: var(--g-st-trailer);
+  font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.st-trailer-mark > .ic { width: var(--st-trailer-ic); height: var(--st-trailer-ic); }
+/* Large view (components/media-viewer.js): video like an image with is-fill, pause sign in the middle */
+.mv-stage { position: relative; width: 100%; display: flex; justify-content: center; }
+.mv-state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.mv-state > .ic { width: var(--st-trailer-big-ic); height: var(--st-trailer-big-ic); }

@@ -1,0 +1,339 @@
+#!/usr/bin/bash
+# couch-desktop - KDE desktop in a window under Gamescope, operated with the pad as a mouse.
+#
+# Own version of the user script ~/.local/bin/nested-desktop (which is left unchanged). Same
+# flow as there and as /usr/bin/steamos-nested-desktop, additionally:
+#   - KWin plugin "gamecontroller" locked off: otherwise KWin and our mouse mode
+#     (padmouse) would both move the pointer, every input would arrive twice.
+#   - Gamescope's Vulkan layer explicitly off (DISABLE_GAMESCOPE_WSI=1): in the nested
+#     KWin it finds no Gamescope surface and triggers an avalanche of zenity windows.
+#   - Own runtime subfolder $XDG_RUNTIME_DIR/couch_desktop (short path: socket names
+#     may be at most 107 characters long) and own override folder ~/.config/couch/desktop-xdg,
+#     so that this version and the user's nested-desktop do not get in each other's way.
+#   - Start only on a Gamescope Xwayland, never as a window on another screen.
+#   - "couch-desktop --logout" politely logs Plasma out in the running session in the window
+#     (via its own session bus, never via another one). Return 0 = logged out,
+#     3 = no session found, 1 = failed, 2 = usage error.
+#
+# The nested desktop shares ~/.config with the real desktop at the desk.
+# Whatever should apply only here is therefore stored as a locked entry ([$i]) in a separate
+# system config folder that is put in front only for this session via XDG_CONFIG_DIRS:
+#   - Panels always visible. The dock dodges windows on the desk; here it would stay
+#     hidden behind every maximised window.
+#   - Do not reopen windows of the last desk session.
+#   - On-screen keyboard (Plasma Keyboard) switched on; it appears on every text field.
+#   - KWin controller plugin off (see above).
+# ~/.config itself is only read (panel numbers).
+#
+# Size: resolution of the screen on which Gamescope shows this window, from 4K on with
+# scale 2. Override via COUCH_DESKTOP_WIDTH / _HEIGHT / _SCALE (alternatively the
+# variables NESTED_DESKTOP_* from ~/.config/environment.d/62-nested-desktop.conf apply).
+#
+# Status: The functions have been tested individually with dummies (cleanup, overrides, size). As a
+# whole this script has never run; that has to be checked on the TV.
+set -u
+
+# ---------------------------------------------------------------------------------------------
+# Functions. Tests include the file with "source" and call them individually.
+
+# Does DISPLAY run in a Gamescope session? Detected by GAMESCOPE_XWAYLAND_SERVER_ID, which only
+# Gamescope itself writes to the root (Steam also sets other GAMESCOPE_* properties
+# on the KDE desktop).
+in_gamescope() {
+  [[ -n "${DISPLAY:-}" ]] || return 1
+  if command -v xprop >/dev/null 2>&1; then
+    xprop -root GAMESCOPE_XWAYLAND_SERVER_ID 2>/dev/null | grep -q '= [0-9]'
+  else
+    [[ -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" || "${XDG_CURRENT_DESKTOP:-}" == gamescope ]]
+  fi
+}
+
+# write_overrides <user config folder (read only)> <override folder (write)>
+write_overrides() {
+  local cfg="$1" ovr="$2"
+  mkdir -p "$ovr" || return 1
+
+  # Panel numbers change when a panel is newly created: read them out fresh every time
+  awk -F'[][]' '
+    /^\[Containments\]\[[0-9]+\]$/ { id = $4; next }
+    /^\[/                          { id = "" }
+    id != "" && $0 == "plugin=org.kde.panel" { printf "[PlasmaViews][Panel %s]\npanelVisibility[$i]=0\n\n", id }
+  ' "$cfg/plasma-org.kde.plasma.desktop-appletsrc" > "$ovr/plasmashellrc" 2>/dev/null
+
+  cat > "$ovr/ksmserverrc" <<'EOF'
+[General]
+loginMode[$i]=emptySession
+EOF
+
+  cat > "$ovr/kwinrc" <<'EOF'
+[Wayland]
+InputMethod[$i]=/usr/share/applications/org.kde.plasma.keyboard.desktop
+VirtualKeyboardEnabled[$i]=true
+VirtualKeyboardMode[$i]=2
+
+[Plugins]
+gamecontrollerEnabled[$i]=false
+EOF
+}
+
+# Sets W, H, SCALE (pixels, scale) and LW, LH (window size in scaled points).
+compute_size() {
+  # Gamescope reports the resolution in which it displays this "game"
+  read -r W H < <(xrandr --current 2>/dev/null | sed -n 's/.*current \([0-9]*\) x \([0-9]*\).*/\1 \2/p' | head -1)
+  W="${COUCH_DESKTOP_WIDTH:-${NESTED_DESKTOP_WIDTH:-${W:-1920}}}"
+  H="${COUCH_DESKTOP_HEIGHT:-${NESTED_DESKTOP_HEIGHT:-${H:-1080}}}"
+  if [[ -n "${COUCH_DESKTOP_SCALE:-${NESTED_DESKTOP_SCALE:-}}" ]]; then SCALE="${COUCH_DESKTOP_SCALE:-${NESTED_DESKTOP_SCALE:-}}"
+  elif (( W >= 3200 )); then SCALE=2
+  else SCALE=1
+  fi
+  # KWin expects the window size in scaled points: 3840x2160 at scale 2 = 1920x1080
+  read -r LW LH < <(awk -v w="$W" -v h="$H" -v s="$SCALE" 'BEGIN { printf "%d %d\n", w / s + 0.5, h / s + 0.5 }')
+}
+
+# Is NEW_XDG_RUNTIME_DIR really our folder? Name starts with couch_desktop and it lies
+# directly in the runtime folder RUNTIME_PARENT. Everything else cleanup and prepare do not touch.
+own_runtime_dir() {
+  [[ -n "${RUNTIME_PARENT:-}" && "$RUNTIME_PARENT" == /* ]] || return 1
+  [[ -n "${NEW_XDG_RUNTIME_DIR:-}" ]] || return 1
+  [[ "${NEW_XDG_RUNTIME_DIR%/*}" == "$RUNTIME_PARENT" ]] || return 1
+  [[ "${NEW_XDG_RUNTIME_DIR##*/}" == couch_desktop* ]] || return 1
+}
+
+# Cleans up the runtime folder of this session. Needs RUNTIME_PARENT and NEW_XDG_RUNTIME_DIR.
+# Return 2: the folder is not ours, nothing was touched.
+#
+# WARNING, data-loss spot: The documents portal mounts a FUSE file system under .../doc
+# that points to the user's files, and it survives the session. An "rm -rf" without
+# --one-file-system through this mount deleted 88 GB of game files on 2026-10-12.
+# So the order is exactly this: first lazily unmount all mounts under the folder, then
+# check that really none is left on or below it, only then rm with
+# --one-file-system (which does NOT stop at a bind mount of the same file system). If a
+# mount is still there (unmounting failed, the folder itself is one) or the list is
+# not readable, nothing is deleted: the folder stays and prepare_runtime_dir starts
+# fresh next to it.
+
+# mounts_on <folder>: mount points on or below the folder, deepest first. findmnt -r
+# writes spaces and the like as \xHH; without decoding, unmounting failed silently.
+# Return 1 if the list is not readable.
+mounts_on() {
+  local list m
+  list="$(findmnt -rno TARGET 2>/dev/null)" || return 1
+  while IFS= read -r m; do
+    [[ -n "$m" ]] || continue
+    printf -v m '%b' "$m"
+    [[ "$m" == "$1" || "$m" == "$1"/* ]] && printf '%s\n' "$m"
+  done <<<"$list" | sort -r
+  return 0
+}
+
+cleanup() {
+  own_runtime_dir || return 2
+  local m left
+  while IFS= read -r m; do
+    [[ -n "$m" && "$m" != "$NEW_XDG_RUNTIME_DIR" ]] || continue   # never unmount the folder itself
+    fusermount3 -u -z "$m" 2>/dev/null || umount -l "$m" 2>/dev/null
+  done < <(mounts_on "$NEW_XDG_RUNTIME_DIR")
+  # Final check before deleting
+  left="$(mounts_on "$NEW_XDG_RUNTIME_DIR")" || return 1
+  [[ -z "$left" ]] || return 1
+  rm -rf --one-file-system "$NEW_XDG_RUNTIME_DIR" 2>/dev/null
+}
+
+# Creates the runtime folder fresh (permissions 0700). May change NEW_XDG_RUNTIME_DIR.
+prepare_runtime_dir() {
+  own_runtime_dir || return 1
+  cleanup
+  if ! mkdir --mode 0700 "$NEW_XDG_RUNTIME_DIR" 2>/dev/null; then
+    # Leftovers of an earlier session could not be removed: start fresh next to it
+    NEW_XDG_RUNTIME_DIR="$(mktemp -d "$RUNTIME_PARENT/couch_desktop.XXXXXX")" || return 1
+  fi
+}
+
+# --- exit politely (E29) ---------------------------------------------------------------------
+# The session in the window has its own session bus (dbus-run-session). Its address is put by
+# the start into <runtime folder>/bus-address; "couch-desktop --logout" logs Plasma out through it,
+# just as the "Abmelden" button would. Without it the script would get a SIGTERM and clean
+# up while Plasma is still running.
+BUS_FILE=bus-address
+
+# Prints the address of the session bus of the running couch-desktop session. Return 1 if
+# there is none. Only the own runtime folders directly below RUNTIME_PARENT are searched
+# (couch_desktop and, if the start had to fall back, couch_desktop.XXXXXX); with several
+# the most recent file wins. Links do not count, foreign files neither.
+desktop_bus_address() {
+  [[ -n "${RUNTIME_PARENT:-}" && "$RUNTIME_PARENT" == /* ]] || return 1
+  local f dir newest="" addr=""
+  for f in "$RUNTIME_PARENT"/couch_desktop/"$BUS_FILE" "$RUNTIME_PARENT"/couch_desktop.*/"$BUS_FILE"; do
+    dir="${f%/*}"
+    [[ -d "$dir" && ! -L "$dir" && -f "$f" && ! -L "$f" && -O "$f" ]] || continue
+    [[ -z "$newest" || "$f" -nt "$newest" ]] && newest="$f"
+  done
+  [[ -n "$newest" ]] || return 1
+  IFS= read -r addr < "$newest" || true
+  [[ -n "$addr" ]] || return 1
+  printf '%s\n' "$addr"
+}
+
+# Is this really the bus of our session in the window? Never the bus the caller itself
+# is attached to, and never the user bus <runtime folder>/bus: logging out through it would hit
+# the user's real desktop at the desk.
+nested_bus() {
+  local addr="${1:-}" core own
+  [[ "$addr" == unix:* ]] || return 1
+  core="${addr%%,*}"
+  own="${DBUS_SESSION_BUS_ADDRESS:-}"
+  [[ -z "$own" || "$core" != "${own%%,*}" ]] || return 1
+  [[ "$core" != "unix:path=${RUNTIME_PARENT:-}/bus" ]] || return 1
+  [[ "$core" != "unix:path=${XDG_RUNTIME_DIR:-}/bus" ]] || return 1
+}
+
+# Logs Plasma out in the session in the window and waits briefly until it has ended.
+# Return: 0 = logout accepted, 3 = no own session found (nothing to end),
+# 1 = the call failed. In test mode (COUCH_TEST_ROOT) it is only noted.
+logout_desktop() {
+  local addr rc=0 waited=0 limit
+  addr="$(desktop_bus_address)" || { echo "couch-desktop: keine laufende Desktop-Sitzung gefunden"; return 3; }
+  if ! nested_bus "$addr"; then
+    echo "couch-desktop: Die abgelegte Bus-Adresse gehört nicht zur Sitzung im Fenster, nichts getan" >&2
+    return 3
+  fi
+  # org.kde.Shutdown.logout: log out without asking (like the button in the start menu)
+  local -a call=(busctl "--address=$addr" --timeout=5 call org.kde.Shutdown /Shutdown org.kde.Shutdown logout)
+  if [[ -n "${COUCH_TEST_ROOT:-}" ]]; then
+    mkdir -p "$COUCH_TEST_ROOT/state" &&
+      printf '%s couch-desktop: %s\n' "$(date '+%F %T')" "${call[*]}" >> "$COUCH_TEST_ROOT/state/writes.log"
+    echo "couch-desktop: Prüfmodus, Abmeldung nur notiert"
+    return 0
+  fi
+  if command -v busctl >/dev/null 2>&1; then
+    DBUS_SESSION_BUS_ADDRESS="$addr" "${call[@]}" || rc=1
+  elif command -v dbus-send >/dev/null 2>&1; then
+    dbus-send "--bus=$addr" --type=method_call --dest=org.kde.Shutdown /Shutdown org.kde.Shutdown.logout || rc=1
+  else
+    echo "couch-desktop: weder busctl noch dbus-send gefunden" >&2
+    rc=1
+  fi
+  if (( rc != 0 )); then
+    echo "couch-desktop: Abmelden über den Sitzungsbus ist gescheitert" >&2
+    return 1
+  fi
+  echo "couch-desktop: Plasma wird abgemeldet"
+  # The start empties the file once the session has ended. Stay here until then, so that the
+  # caller does not send Plasma a SIGTERM in the middle of logging out.
+  limit=25                                                # 5 s, checked every 0.2 s
+  [[ "${COUCH_DESKTOP_LOGOUT_WAIT:-}" =~ ^[0-9]+$ ]] && limit=$(( COUCH_DESKTOP_LOGOUT_WAIT * 5 ))
+  while (( waited < limit )); do
+    desktop_bus_address >/dev/null || break
+    sleep 0.2
+    waited=$(( waited + 1 ))
+  done
+  return 0
+}
+
+# Whoever merely includes the file gets the functions and nothing else.
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+  return 0
+fi
+
+# ---------------------------------------------------------------------------------------------
+# From here on the start.
+
+if [[ "${1:-}" == "--logout" ]]; then
+  if [[ -z "${XDG_RUNTIME_DIR:-}" || ! -d "$XDG_RUNTIME_DIR" ]]; then
+    echo "couch-desktop: XDG_RUNTIME_DIR fehlt" >&2
+    exit 2
+  fi
+  RUNTIME_PARENT="$(realpath -e -- "$XDG_RUNTIME_DIR")" || exit 2
+  logout_desktop
+  exit $?
+fi
+if (( $# > 0 )); then
+  echo "couch-desktop: unbekanntes Argument: $1 (möglich: --logout)" >&2
+  exit 2
+fi
+
+if [[ -z "${DISPLAY:-}" ]]; then
+  echo "couch-desktop: DISPLAY fehlt (nicht unter Gamescope gestartet?)" >&2
+  exit 2
+fi
+if [[ -z "${COUCH_DESKTOP_ANY_DISPLAY:-}" ]] && ! in_gamescope; then
+  # Nothing may open a window outside Gamescope (SAFETY 13)
+  echo "couch-desktop: $DISPLAY gehört zu keiner Gamescope-Sitzung, kein Start" >&2
+  exit 3
+fi
+if [[ -z "${XDG_RUNTIME_DIR:-}" || ! -d "$XDG_RUNTIME_DIR" ]]; then
+  echo "couch-desktop: XDG_RUNTIME_DIR fehlt" >&2
+  exit 2
+fi
+
+# --- Umgebung des Game-Mode ablegen -------------------------------------------------------
+# gamescope-session-plus sets QT_QPA_PLATFORM=xcb for Steam. If Plasma inherits that, panels
+# and programs run as X11 windows and never appear (the splash screen stays up).
+unset QT_QPA_PLATFORM QT_IM_MODULE GTK_IM_MODULE XCURSOR_THEME XCURSOR_SCALE
+unset LD_PRELOAD MANGOHUD MANGOHUD_CONFIGFILE ENABLE_GAMESCOPE_WSI ENABLE_HDR_WSI DXVK_HDR
+unset WINEDLLOVERRIDES mesa_glthread vk_xwayland_wait_ready VKD3D_SWAPCHAIN_LATENCY_FRAMES
+unset SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS RADV_FORCE_VRS_CONFIG_FILE
+# GDK_BACKEND=x11 (how our Home runs) would send GTK programs past KWin; with an
+# inherited WAYLAND_DISPLAY KWin would take a foreign compositor instead of the Gamescope window
+unset GDK_BACKEND WAYLAND_DISPLAY
+export DISABLE_GAMESCOPE_WSI=1
+# Steam starts shortcuts with the libraries of its runtime; here the system counts
+if [[ -n "${SYSTEM_LD_LIBRARY_PATH+x}" ]]; then
+  if [[ -n "$SYSTEM_LD_LIBRARY_PATH" ]]; then export LD_LIBRARY_PATH="$SYSTEM_LD_LIBRARY_PATH"; else unset LD_LIBRARY_PATH; fi
+fi
+
+# --- locked settings only for this session ----------------------------------------
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+if [[ -n "${COUCH_TEST_ROOT:-}" ]]; then
+  OVR="$COUCH_TEST_ROOT/config/desktop-xdg"      # test mode: create nothing under ~/.config
+else
+  OVR="$CFG/couch/desktop-xdg"
+fi
+write_overrides "$CFG" "$OVR" || exit 1
+export XDG_CONFIG_DIRS="$OVR:${XDG_CONFIG_DIRS:-/etc/xdg}"
+
+# --- Size ----------------------------------------------------------------------------------
+compute_size
+
+# --- Start session (flow like steamos-nested-desktop) ------------------------------------
+# Resolved path: findmnt names mounts by their real path
+RUNTIME_PARENT="$(realpath -e -- "$XDG_RUNTIME_DIR")" || exit 1
+NEW_XDG_RUNTIME_DIR="$RUNTIME_PARENT/couch_desktop"
+trap cleanup EXIT
+prepare_runtime_dir || exit 1
+
+# Audio runs through the main session
+mkdir --mode 0700 "$NEW_XDG_RUNTIME_DIR/pulse"
+ln -s "$RUNTIME_PARENT/pulse/native" "$NEW_XDG_RUNTIME_DIR/pulse/native"
+ln -s "$RUNTIME_PARENT"/pipewire* "$NEW_XDG_RUNTIME_DIR/."
+
+# plasma-session calls kwin_wayland_wrapper without size arguments: put our own in front
+mkdir "$NEW_XDG_RUNTIME_DIR/bin"
+cat > "$NEW_XDG_RUNTIME_DIR/bin/kwin_wayland_wrapper" <<EOF
+#!/usr/bin/bash
+exec /usr/bin/kwin_wayland_wrapper --width $LW --height $LH --scale $SCALE --no-lockscreen "\$@"
+EOF
+chmod a+x "$NEW_XDG_RUNTIME_DIR/bin/kwin_wayland_wrapper"
+export PATH="$NEW_XDG_RUNTIME_DIR/bin:$PATH"
+
+export XDG_RUNTIME_DIR="$NEW_XDG_RUNTIME_DIR"
+
+# KWin remembers the scale of the output "X11-0" in ~/.config/kwinoutputconfig.json and
+# prefers the remembered value over the option --scale. Therefore set it explicitly after the start.
+(
+  for _ in $(seq 60); do [[ -S "$XDG_RUNTIME_DIR/wayland-0" ]] && break; sleep 0.5; done
+  sleep 3
+  WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland KSCREEN_BACKEND_INPROCESS=1 \
+    kscreen-doctor "output.X11-0.scale.$SCALE" >/dev/null 2>&1
+) &
+
+# Own session bus; store its address for "couch-desktop --logout" and the on-screen keyboard
+# (readable only by us). When the session ends, the file is emptied: whoever waits
+# for the end sees it by that, even if the folder cannot be removed afterwards.
+dbus-run-session -- bash -c '
+  ( umask 077; printf "%s\n" "$DBUS_SESSION_BUS_ADDRESS" > "$1" )
+  exec startplasma-wayland
+' couch-desktop "$XDG_RUNTIME_DIR/$BUS_FILE"
+rc=$?
+{ : > "$XDG_RUNTIME_DIR/$BUS_FILE"; } 2>/dev/null
+exit "$rc"

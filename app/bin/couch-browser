@@ -1,0 +1,28 @@
+#!/usr/bin/bash
+# couch-browser – the browser of the console (plan E59): WebKit window for the TV, operated
+# with the pad as a mouse (padmouse). Downloads appear in the Control Center under "Downloads".
+# Starts as an app under the reaper of the console on Xwayland 1 (the AppManager sets DISPLAY).
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"      # <release>/app/bin
+app="$(dirname "$here")"
+
+# As with Home (app/couch-home): WebKit ticks with a timer instead of a DRM output,
+# which falls silent after Gamescope's HDR switch (otherwise 2 fps), and Gamescope's Vulkan layer is for
+# games, not for GTK
+export WEBKIT_FORCE_VBLANK_TIMER=1
+export DISABLE_GAMESCOPE_WSI=1
+export GDK_BACKEND=x11
+# E138: Gamescope sets mesa_glthread=true for games. In WebKit the page process crashed with it
+# (Mesa 26.2.4, SIGSEGV in _mesa_release_pending_resource when drawing with Skia, three times in two
+# minutes on google.com); without the GL thread it scrolls just as fast
+export mesa_glthread=false
+# 4K: GTK and pages twice as large; the fine adjustment is done by the zoom in the browser
+if [[ -z "${GDK_SCALE:-}" && -n "${COUCH_BROWSER_SCALE:-}" ]]; then
+  export GDK_SCALE="$COUCH_BROWSER_SCALE"
+fi
+
+py="${COUCH_PYTHON:-}"
+if [[ -z "$py" ]]; then
+  if [[ -x /usr/bin/python3 ]]; then py=/usr/bin/python3; else py=python3; fi
+fi
+export PYTHONPATH="$app${PYTHONPATH:+:$PYTHONPATH}"
+exec "$py" -B -m couch.browser "$@"

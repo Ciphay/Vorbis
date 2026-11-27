@@ -1,0 +1,7 @@
+/* Free up space (E110, part P13), screen cleanup. Numeric values only in tokens.css (block E110-cleanup).
+   The list is the skeleton of the flows (.flow from screens/file-browser.js); only the confirmation is its own:
+   size and full path, the path wrapped instead of truncated (also several parts of an archive). */
+.cl-confirm { display: flex; flex-direction: column; gap: var(--cl-confirm-gap); }
+.cl-confirm-size { font-size: var(--fs-value); line-height: var(--lh-value); color: var(--c-text); font-variant-numeric: tabular-nums; }
+.cl-confirm-path { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-3); white-space: pre-line;
+  overflow-wrap: anywhere; }

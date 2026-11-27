@@ -1,0 +1,8 @@
+/* Fonts (E103, part P1). The UI uses "Noto Sans" (tokens.css --font). The system font takes
+   precedence (local); the bundled variable Noto Sans (web/fonts, OFL, see web/fonts/OFL.txt) only kicks in
+   where it is missing (SteamOS and other systems: unconfirmed). */
+@font-face { font-family: "Noto Sans"; src: local("Noto Sans"), url("../fonts/NotoSans-VF.ttf") format("truetype"); font-weight: 100 900; }
+/* Intro animation wordmark: always the variable file. WebKit resolves local("Noto Sans") through fontconfig to
+   fixed instances (measured 2026-10-24: width jumps at 250 and 370), so the stroke weight 200 → 340
+   would then move in steps instead of continuously. */
+@font-face { font-family: "Vorbis OS Intro"; src: url("../fonts/NotoSans-VF.ttf") format("truetype"); font-weight: 100 900; }

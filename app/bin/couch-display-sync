@@ -1,0 +1,131 @@
+#!/usr/bin/python3
+"""couch-display-sync [--dry-run] <prefix>
+
+Adapts the fullscreen mode of a game stored in the registry to the screen it is
+about to start on. General version of a user script (~/.local/bin/tombraider-display-sync):
+same logic, but the prefix comes as an argument (after a prefix adoption that is the
+copy under ~/Games/prefixes/couch), and the screen size comes via xrandr from the DISPLAY of the
+game (in game mode that is Xwayland 1).
+
+Background: Tomb Raider remembers width, height and refresh rate and aborts with "Failed
+to initialize Direct3D with current settings" if this mode does not exist, e.g. after
+switching between desk (5120x1440, 240 Hz) and TV (3840x2160, 60 Hz).
+
+Runs as prelaunch, i.e. before the wineserver of the prefix starts (it would overwrite user.reg
+on exit). Only <prefix>/user.reg is changed, and only the three values.
+
+  --dry-run   only print what would be changed
+
+Return: 0 even if there was nothing to do (a pre-command must not prevent the
+start); 2 for call errors.
+
+Status: tested with an invented user.reg and an xrandr fake, not with the real game.
+"""
+import os
+import re
+import subprocess
+import sys
+
+# registry sections with the keys (width, height, Hz). Add more games here.
+SECTIONS = (
+    ("[Software\\\\Crystal Dynamics\\\\Tomb Raider HD\\\\Graphics]",
+     ("FullscreenWidth", "FullscreenHeight", "FullscreenRefreshRate")),
+)
+
+
+def current_mode():
+    """(width, height, Hz) of the primary or first active output according to xrandr, otherwise None."""
+    try:
+        out = subprocess.run(["xrandr", "--current"], capture_output=True, text=True,
+                             timeout=10, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    best = None
+    primary = False
+    for line in out.splitlines():
+        if " connected" in line:
+            primary = " primary " in line
+            continue
+        found = re.match(r"\s+(\d+)x(\d+)\s+(.*)", line)
+        if not found:
+            continue
+        rate = re.search(r"(\d+(?:\.\d+)?)\*", found.group(3))
+        if not rate:
+            continue
+        mode = (int(found.group(1)), int(found.group(2)), round(float(rate.group(1))))
+        if primary:
+            return mode
+        best = best or mode
+    return best
+
+
+def patch(text, mode):
+    """New content of user.reg and the list of changed sections."""
+    changed = []
+    for section, keys in SECTIONS:
+        start = text.find(section)
+        if start < 0:
+            continue          # the game never ran in this prefix: it chooses the mode itself
+        end = text.find("\n[", start + 1)
+        end = len(text) if end < 0 else end
+        block = text[start:end]
+        new = block
+        for key, value in zip(keys, mode):
+            new = re.sub(r'^"%s"=dword:[0-9a-f]{8}' % re.escape(key),
+                         '"%s"=dword:%08x' % (key, value), new, flags=re.M)
+        if new != block:
+            text = text[:start] + new + text[end:]
+            changed.append(section)
+    return text, changed
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    dry_run = "--dry-run" in args
+    args = [a for a in args if a != "--dry-run"]
+    if len(args) != 1 or args[0].startswith("-"):
+        sys.stderr.write(__doc__)
+        return 2
+    prefix = args[0]
+    reg = os.path.realpath(os.path.join(prefix, "user.reg"))
+    if not os.path.isfile(reg):
+        return 0
+    mode = current_mode()
+    if not mode:
+        print("couch-display-sync: no screen mode from xrandr, nothing changed")
+        return 0
+    try:
+        with open(reg, encoding="utf-8", errors="surrogateescape", newline="") as fh:
+            text = fh.read()
+    except OSError as err:
+        print("couch-display-sync: %s" % err)
+        return 0
+    new, changed = patch(text, mode)
+    if not changed:
+        return 0
+    label = "%dx%d @ %d Hz" % mode
+    if dry_run:
+        print("would set the fullscreen mode to %s (%s)" % (label, reg))
+        return 0
+    # write next to it and rename: an abort in the middle leaves the old file intact
+    tmp = "%s.couch-%d" % (reg, os.getpid())
+    try:
+        with open(tmp, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
+            fh.write(new)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.chmod(tmp, os.stat(reg).st_mode & 0o7777)
+        os.replace(tmp, reg)
+    except OSError as err:
+        print("couch-display-sync: %s" % err)
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        return 0
+    print("Fullscreen mode set to %s" % label)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

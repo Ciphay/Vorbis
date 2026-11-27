@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Vorbis OS – Spielmodus an
+Name[en]=Vorbis OS – game mode on
+Name[pt_BR]=Vorbis OS – Modo jogo ligado
+Name[pt]=Vorbis OS – Modo jogo ligado
+Comment=Der nächste Start des Spielmodus nimmt wieder Vorbis OS.
+Comment[en]=The next game mode start uses Vorbis OS again.
+Comment[pt_BR]=O próximo início do modo jogo volta a usar o Vorbis OS.
+Comment[pt]=O próximo início do modo jogo volta a usar o Vorbis OS.
+Exec=@CTL@ on
+Icon=applications-games
+Terminal=false
+Categories=Game;

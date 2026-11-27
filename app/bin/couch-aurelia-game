@@ -1,0 +1,608 @@
+#!/usr/bin/python3
+"""couch-aurelia-game <game-id> <app-number> [title]: starts a Steam game via Aurelia
+instead of via the Steam client (there is no Steam client any more; shortcuts run as Aurelia shortcuts).
+
+Runs "aurelia --json play <app-number> --plus" as a direct child and waits for the end. Aurelia talks
+to the game through the steamclient shim (no Steam client is needed or started). The game is a
+descendant of this helper, so gamescope sees the window under the console's reaper, as
+before (E57).
+
+  SIGTERM/SIGINT/SIGHUP (the console closes the game): "aurelia stop <app>" and wait for the play to end;
+                         after the deadline, SIGTERM and SIGKILL on the tree.
+
+Environment: COUCH_AURELIA_CMD (aurelia; in test mode only with an explicit override),
+COUCH_AURELIA_ARGS (adds options to play, e.g. "--proton GE-Proton"),
+COUCH_AURELIA_LOG (log file), COUCH_AURELIA_STOP_WAIT (70 s), COUCH_AURELIA_STOP_GRACE (20 s for the game to leave after the polite
+request), COUCH_AURELIA_CLOUD_WAIT (30 s for the cloud sync after it),
+COUCH_AURELIA_OVERLAY (core socket for the game overlay; without it or without the core listening, the game continues without an overlay).
+
+Lines starting with "MELDUNG: " are shown by the console as a sentence in the error dialog.
+Return: 0 = game ran and ended, 2 = invocation, 3 = the game did not start or Aurelia failed,
+4 = the real Steam is open and gets in the way, 5 = test mode or Aurelia missing.
+"""
+import json
+import os
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+from couch.log import capped  # noqa: E402
+from couch.proc import tree  # noqa: E402
+
+stop_wanted = False
+
+
+def _trace_file():
+    """Diagnostics: the path in ~/.cache/couch-aurelia-strace turns on strace for "aurelia stop"."""
+    try:
+        with open(os.path.expanduser("~/.cache/couch-aurelia-strace")) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def say(text):
+    print("couch-aurelia-game: %s %s" % (time.strftime("%H:%M:%S"), text), flush=True)
+
+
+def tell(text):
+    print("MESSAGE: " + text, flush=True)
+
+
+def is_shortcut_id(appid):
+    try:
+        return int(appid) & 0x80000000 != 0
+    except ValueError:
+        return False
+
+
+def stop_grace(appid):
+    """Seconds the game gets to leave on its own after the polite request (`aurelia stop`: SIGTERM) before it is forced. Default 20
+    (COUCH_AURELIA_STOP_GRACE=<s>, 0 = straight by force; shortcuts: half, at least 2). The window is already out of sight and focus by
+    then (the core), so this does not make anyone wait; what it buys is the game flushing what it is writing and Aurelia's cloud sync
+    after it."""
+    base = seconds("COUCH_AURELIA_STOP_GRACE", 20)
+    try:
+        if base <= 0:
+            return 0.0
+        return max(2.0, base / 2) if int(appid) & 0x80000000 else base
+    except ValueError:
+        return base
+
+
+def seconds(name, default):
+    try:
+        return max(0.0, float(os.environ.get(name, "") or default))
+    except ValueError:
+        return float(default)
+
+
+def test_mode():
+    return bool(os.environ.get("COUCH_TEST_ROOT")) or os.environ.get("COUCH_TEST") == "1"
+
+
+def aurelia_command():
+    """Start of argv for Aurelia; in test mode only a dummy, never the real program."""
+    given = os.environ.get("COUCH_AURELIA_CMD", "")
+    if test_mode():
+        cmd = shlex.split(given) if given else []
+        if not cmd or os.path.basename(cmd[0]) == "aurelia":
+            return None
+        return cmd
+    return shlex.split(given) if given else ["aurelia"]
+
+
+def on_signal(signum, _frame):
+    global stop_wanted
+    stop_wanted = True
+    say("received %s" % signal.Signals(signum).name)
+
+
+def own_daemons(cmd, log):
+    """PIDs of the Aurelia daemons under this helper or under the app reaper (the ones the play started)."""
+    try:
+        out = subprocess.run(cmd + ["--json", "daemon", "list"], stdin=subprocess.DEVNULL, capture_output=True,
+                             text=True, timeout=10).stdout
+        data = json.loads(out or "{}")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+    # After the play ends, the daemon becomes a child of the app reaper (sub-reaper), not of this helper
+    roots = {os.getpid()}
+    found = tree.find_reaper(os.getpid())
+    if found is not None:
+        roots.add(found[0])
+    mine = []
+    for d in data.get("daemons", []) if isinstance(data, dict) else []:
+        pid = d.get("pid")
+        cur = pid if isinstance(pid, int) else 0
+        for _ in range(64):
+            info = tree.read_stat(cur) if cur > 1 else None
+            if info is None:
+                break
+            if info.ppid in roots:
+                mine.append(pid)
+                break
+            cur = info.ppid
+    return mine
+
+
+def stop_own_daemons(cmd, log):
+    """The play, without a daemon, starts one under this helper. It would stay under the console reaper, which then does not
+    end with the game and would kill it by force (code 137) after the deadline. Outside it (systemd-run) the game
+    would inherit the daemon's DISPLAY, not that of gamescope. So the daemon the play started is stopped
+    after the game, unless another Aurelia game is still running."""
+    pids = own_daemons(cmd, log)
+    if not pids:
+        return
+    try:
+        out = subprocess.run(cmd + ["--json", "running"], stdin=subprocess.DEVNULL, capture_output=True,
+                             text=True, timeout=10).stdout
+        if (json.loads(out or "{}") or {}).get("running"):
+            say("the daemon keeps running: another Aurelia game is still running")
+            return
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        pass
+    for pid in pids:
+        say("stopping the Aurelia daemon started by this game (PID %d)" % pid)
+        try:
+            subprocess.run(cmd + ["--json", "daemon", "stop", str(pid)], stdin=subprocess.DEVNULL, stdout=log,
+                           stderr=log, timeout=15)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+
+def extra_game_pids():
+    """The game of the persistent daemon (outside the reaper's tree): its recorded root and descendants."""
+    found = tree.find_reaper(os.getpid())
+    if found is None:
+        return set()
+    pids = set()
+    for pid, _start in tree.read_roots(found[0]):
+        pids.add(pid)
+        pids.update(tree.descendants(pid))
+    return pids
+
+
+def game_processes():
+    """What remains under the pc5 reaper besides this helper and the processes of Aurelia itself (play, daemon): the game and the
+    rest of Wine. While the daemon is alive they descend from it; after it exits, the reaper adopts them."""
+    found = tree.find_reaper(os.getpid())
+    if found is None:
+        return set()
+    snap = tree.snapshot()
+    out = set()
+    for pid in tree.descendants(found[0], snap):
+        if pid == os.getpid():
+            continue
+        argv = tree.cmdline(pid)
+        if argv and os.path.basename(argv[0]) == "aurelia":
+            continue
+        out.add(pid)
+    return out
+
+
+def kill_game(log):
+    """SIGKILL on the game and the rest of Wine (closing via pc5 is instant; repeats once on what remains). The daemon and the `play` stay: they end
+    by themselves (cloud included) when the game ends. The pc5 reaper exits only when all descendants have exited, so
+    any leftover here turns into waiting."""
+    targets = game_processes() | extra_game_pids()
+    if not targets:
+        return
+    say("terminating %d game processes" % len(targets))
+    for sig, wait in ((signal.SIGKILL, 1.0), (signal.SIGKILL, 1.0)):
+        for pid in targets:
+            try:
+                os.kill(pid, sig)
+            except OSError:
+                pass
+        end = time.monotonic() + wait
+        while time.monotonic() < end and any(tree.alive(pid) for pid in targets):
+            time.sleep(0.05)
+        targets = {pid for pid in targets if tree.alive(pid)}
+        if not targets:
+            return
+
+
+class GameRoots(threading.Thread):
+    """A game started by the persistent daemon is not below our reaper. `aurelia running` names its process; it is recorded
+    (with its start time) for the process manager, which then freezes and ends the game tree as well."""
+
+    def __init__(self, cmd, appid, reaper_pid):
+        super().__init__(daemon=True)
+        self.cmd, self.appid, self.reaper_pid = cmd, appid, reaper_pid
+        self.stop = threading.Event()
+        self.roots = []
+
+    def poll(self):
+        try:
+            out = subprocess.run(self.cmd + ["--json", "running"], stdin=subprocess.DEVNULL, capture_output=True,
+                                 text=True, timeout=10).stdout
+            games = (json.loads(out or "{}") or {}).get("running", [])
+        except (OSError, ValueError, subprocess.TimeoutExpired, AttributeError):
+            return
+        found = []
+        for g in games:
+            if str(g.get("app_id")) != str(self.appid) or not isinstance(g.get("pid"), int):
+                continue
+            info = tree.read_stat(g["pid"])
+            if info is None or info.state in ("Z", "X"):
+                continue
+            # only what is not already ours (below this reaper): the games of a daemon under the helper need no record
+            if tree.has_ancestor(g["pid"], self.reaper_pid):
+                continue
+            found.append((g["pid"], info.starttime))
+        if found != self.roots:
+            self.roots = found
+            try:
+                tree.write_roots(self.reaper_pid, found) if found else tree.clear_roots(self.reaper_pid)
+            except OSError:
+                pass
+
+    def run(self):
+        waited = 0.0
+        while not self.stop.wait(2.0 if waited < 120 else 15.0):
+            waited += 2.0
+            self.poll()
+
+    def close(self):
+        self.stop.set()
+        tree.clear_roots(self.reaper_pid)
+
+
+def explain(message, auth=False):
+    """Sentence for the dialog from the Aurelia error (text in English, sometimes JSON inside JSON). auth: Aurelia reported that the
+    stored Steam login is no longer accepted (type auth_required)."""
+    text = str(message)
+    low = text.lower()
+    if auth or "invalid credentials" in low or "refresh token" in low:
+        return 3, ("Your Steam account is not connected: the saved login expired or was revoked. "
+                   "Sign in again in Settings > Connected accounts > Steam.")
+    if "steam must be closed" in low or "steam is running" in low or "close steam" in low:
+        return 4, "O Steam está aberto e atrapalha o Aurelia. Feche-o e tente de novo."
+    if "not installed" in low:
+        return 3, "O jogo não está instalado."
+    if "not logged in" in low or "login" in low and "required" in low:
+        return 3, "O Aurelia não está conectado à Steam. Entre com \"aurelia login\"."
+    return 3, "O Aurelia não conseguiu iniciar o jogo: %s" % text[:300]
+
+
+class EndWatch:
+    """Tells when the game itself has ended while Aurelia's `play` is still alive (cloud sync, cleanup): game processes were there
+    and none is left for GONE_S seconds. The core then takes the console to the Home at once instead of leaving the launch screen up
+    until `play` ends. A launcher handing over to the game never trips it: Wine's processes are there the whole time."""
+    GONE_S = 3.0
+
+    def __init__(self, alive, clock=time.monotonic):
+        self.alive, self.clock = alive, clock
+        self.seen = False
+        self.gone_since = None
+        self.reported = False
+
+    def poll(self):
+        """True once, when the game has ended."""
+        if self.reported:
+            return False
+        now = self.clock()
+        if self.alive():
+            self.seen = True
+            self.gone_since = None
+            return False
+        if not self.seen:
+            return False
+        if self.gone_since is None:
+            self.gone_since = now
+            return False
+        if now - self.gone_since >= self.GONE_S:
+            self.reported = True
+            return True
+        return False
+
+
+OVERLAY_EVENTS = {"overlay_request", "overlay_closed", "microtxn_request", "achievement_unlocked", "lobby_invite",
+                  "chat_invite", "dlc_changed", "setup", "connection", "cloud", "game_exited"}
+
+
+class OverlayLink:
+    """Link to the core (Unix socket, JSON lines): the game's overlay events go there and the commands the
+    core answers with ({"cmd":"text_input",...}) go to the play's stdin (docs/overlay-json.md of Aurelia Plus)."""
+
+    def __init__(self, path, appid):
+        self.sock = None
+        self.lock = threading.Lock()
+        self.stdin = None
+        if not path:
+            return
+        import socket
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.settimeout(2.0)
+            s.connect(path)
+            s.settimeout(None)
+        except OSError:
+            s.close()
+            return
+        self.sock = s
+        self._send({"type": "hello", "app_id": int(appid)})
+
+    @property
+    def active(self):
+        return self.sock is not None
+
+    def _send(self, obj):
+        if self.sock is None:
+            return
+        data = (json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8")
+        with self.lock:
+            try:
+                self.sock.sendall(data)
+            except OSError:
+                self.sock = None
+
+    def forward(self, event):
+        self._send({"type": "event", "event": event})
+
+    def attach(self, stdin):
+        """The play's stdin: declares `capable` (without it IsOverlayEnabled answers no) and starts relaying what the core sends."""
+        self.stdin = stdin
+        self.command({"cmd": "capable", "on": True})
+        if self.sock is not None:
+            threading.Thread(target=self._pump, args=(self.sock,), daemon=True).start()
+
+    def command(self, obj):
+        if self.stdin is None:
+            return
+        with self.lock:
+            try:
+                self.stdin.write(json.dumps(obj, ensure_ascii=False) + "\n")
+                self.stdin.flush()
+            except (OSError, ValueError):
+                self.stdin = None
+
+    def _pump(self, sock):
+        buf = b""
+        try:
+            while True:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    return
+                buf += chunk
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    try:
+                        cmd = json.loads(line.decode("utf-8", "replace"))
+                    except ValueError:
+                        continue
+                    if isinstance(cmd, dict) and cmd.get("cmd"):
+                        self.command(cmd)
+        except OSError:
+            return
+
+    def close(self):
+        with self.lock:
+            sock, self.sock = self.sock, None
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
+
+
+class Reader(threading.Thread):
+    """Reads the play's JSON stdout: keeps the last error, copies everything to the log and relays the overlay to the core."""
+
+    def __init__(self, stream, log, overlay=None):
+        super().__init__(daemon=True)
+        self.stream, self.log = stream, log
+        self.overlay = overlay
+        self.error = None
+        self.auth_error = None      # the stored Steam login no longer works: the real reason, even when "launch failed" comes after it
+        self.ok = False
+
+    def run(self):
+        for raw in self.stream:
+            line = raw.rstrip("\n")
+            try:
+                self.log.write(line + "\n")
+                self.log.flush()
+            except (OSError, ValueError):
+                pass
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            if self.overlay is not None and obj.get("event") in OVERLAY_EVENTS:
+                self.overlay.forward(obj)
+            if obj.get("error"):
+                self.error = obj["error"]
+                if obj.get("type") == "auth_required" and self.auth_error is None:
+                    self.auth_error = obj["error"]
+            elif obj.get("event") == "result" and obj.get("ok") is True:
+                self.ok = True
+
+
+def game_env(log, quiet=False):
+    """Environment of the play (the daemon, which starts the game, inherits it). Optional adjustments in ~/.config/couch/aurelia-env,
+    one line KEY=VALUE per variable (empty value = remove); lines with # are ignored."""
+    env = dict(os.environ)
+    env.setdefault("AURELIA_DISABLE_KEYRING", "1")    # no unlocked keyring in the console session (see aurelia_env)
+    path = os.path.expanduser("~/.config/couch/aurelia-env")
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key = key.strip()
+                if value.strip():
+                    env[key] = value.strip()
+                    if not quiet:
+                        say("environment setting: %s=%s" % (key, value.strip()))
+                else:
+                    env.pop(key, None)
+                    if not quiet:
+                        say("environment setting: %s removed" % key)
+    except OSError:
+        pass
+    return env
+
+
+DAEMON_ENV_KEYS = ("DISPLAY", "ENABLE_GAMESCOPE_WSI", "PROTON_FSR4_UPGRADE", "PROTON_USE_OPTISCALER", "PROTON_USE_WINED3D",
+                   "DXVK_HDR", "VK_ADD_IMPLICIT_LAYER_PATH", "STEAM_COMPAT_MOUNTS")
+
+
+def systemd_managed(pid):
+    """Is this daemon the persistent one of the systemd user service (aurelia-daemon.service)? It is kept: its session and
+    caches are warm, and the game it starts is tracked through `aurelia running` (see GameRoots)."""
+    try:
+        with open("/proc/%d/cgroup" % pid) as fh:
+            return "aurelia-daemon.service" in fh.read()
+    except OSError:
+        return False
+
+
+def stop_foreign_daemons(cmd, log):
+    """The daemon that starts the game must be a child of this helper (under the app reaper): that is how pc5 sees the game
+    window, freezes it and ends it. A daemon the core started (library reading, installation) is outside that
+    tree; the game, opened by it, ran but never showed up in the console. With no Aurelia game running, any daemon
+    that already exists is stopped, and the play starts a new one here. The installation that used the old one restarts by itself (the pc5 queue)."""
+    try:
+        run = json.loads(subprocess.run(cmd + ["--json", "running"], stdin=subprocess.DEVNULL, capture_output=True,
+                                        text=True, timeout=10).stdout or "{}")
+        if (run or {}).get("running"):
+            return
+        out = subprocess.run(cmd + ["--json", "daemon", "list"], stdin=subprocess.DEVNULL, capture_output=True,
+                             text=True, timeout=10).stdout
+        daemons = (json.loads(out or "{}") or {}).get("daemons", [])
+    except (OSError, ValueError, subprocess.TimeoutExpired, AttributeError):
+        return
+    for d in daemons:
+        pid = d.get("pid")
+        if not isinstance(pid, int):
+            continue
+        if systemd_managed(pid):
+            say("the Aurelia service keeps running (PID %d)" % pid)
+            continue
+        say("stopping Aurelia daemon outside the game (PID %d)" % pid)
+        try:
+            subprocess.run(cmd + ["--json", "daemon", "stop", str(pid)], stdin=subprocess.DEVNULL, stdout=log,
+                           stderr=log, timeout=15)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+
+def main(argv):
+    if len(argv) < 3 or not argv[1].isdigit() or not argv[2].isdigit():
+        print(__doc__.split("\n\n")[0], file=sys.stderr)
+        return 2
+    appid = argv[2]
+    name = "„%s“" % argv[3] if len(argv) > 3 and argv[3] else "the game"
+    cmd = aurelia_command()
+    if cmd is None:
+        tell("In test mode the console does not start a real Aurelia.")
+        return 5
+    if not test_mode() and shutil.which(cmd[0]) is None:
+        tell("O Aurelia não está instalado.")
+        return 5
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, on_signal)
+    log_path = os.environ.get("COUCH_AURELIA_LOG") or os.devnull
+    try:
+        log = open(capped(log_path) if log_path != os.devnull else log_path, "a")
+    except OSError:
+        log = open(os.devnull, "w")
+    with log:
+        argvp = cmd + ["--json", "play", appid, "--plus"] + shlex.split(os.environ.get("COUCH_AURELIA_ARGS", ""))
+        stop_foreign_daemons(cmd, log)
+        say("Aurelia starts %s (app %s)" % (name, appid))
+        try:
+            proc = subprocess.Popen(argvp, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
+                                    text=True, errors="replace", env=game_env(log))
+        except OSError as e:
+            tell("O Aurelia não pôde ser iniciado: %s" % e)
+            return 5
+        overlay = OverlayLink(os.environ.get("COUCH_AURELIA_OVERLAY", ""), appid)
+        if overlay.active:
+            say("game overlay: connected to the core")
+            overlay.attach(proc.stdin)             # capable + commands from the core; stdin stays open until the game ends
+        reader = Reader(proc.stdout, log, overlay if overlay.active else None)
+        reader.start()
+        mine = tree.find_reaper(os.getpid())
+        roots = GameRoots(cmd, appid, mine[0]) if mine is not None and not test_mode() else None
+        if roots is not None:
+            roots.start()
+        stopped_at = None
+        watch = EndWatch(lambda: bool(game_processes() | extra_game_pids()))
+        next_watch = 0.0
+        while proc.poll() is None:
+            if overlay.active and time.monotonic() >= next_watch:
+                next_watch = time.monotonic() + 1.0
+                if watch.poll():
+                    say("the game has ended; the play is finishing (cloud sync)")
+                    overlay.forward({"event": "game_ended"})
+            if stop_wanted and stopped_at is None:
+                stopped_at = time.monotonic()
+                say("closing game %s" % appid)
+                grace = stop_grace(appid)
+                if grace > 0:
+                    try:
+                        trace = os.environ.get("COUCH_AURELIA_STRACE", "") or _trace_file()
+                        wrap = ["strace", "-f", "-o", trace, "-e", "trace=kill,tgkill,tkill,pidfd_send_signal"] if trace else []
+                        # Polite request: `aurelia stop` asks the game's processes to end (SIGTERM) and returns; then the game gets `grace`
+                        # seconds to be gone before anything is forced
+                        subprocess.run(wrap + cmd + ["--json", "stop", appid], stdin=subprocess.DEVNULL, stdout=log,
+                                       stderr=log, timeout=min(grace, 15.0))
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
+                    end = time.monotonic() + grace
+                    while proc.poll() is None and time.monotonic() < end and (game_processes() | extra_game_pids()):
+                        time.sleep(0.25)
+                if proc.poll() is None:
+                    # What is left of the game after the polite request goes by force (the pc5 reaper exits only with its last
+                    # descendant). Then the `play` of Aurelia, which sees the game end, gets the time to sync the cloud saves
+                    # (Steam games; shortcuts have no cloud and do not wait) before it is cut off too.
+                    kill_game(log)
+                    patience = 0.0 if is_shortcut_id(appid) else seconds("COUCH_AURELIA_CLOUD_WAIT", 30)
+                    until = time.monotonic() + patience
+                    while proc.poll() is None and time.monotonic() < until:
+                        time.sleep(0.05)
+                    if proc.poll() is None:
+                        tree.signal_tree(os.getpid(), signal.SIGKILL)
+            if stopped_at is not None and time.monotonic() - stopped_at > seconds("COUCH_AURELIA_STOP_WAIT", 70):
+                say("the play does not end: SIGTERM")
+                tree.signal_tree(os.getpid(), signal.SIGTERM)
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    say("the play does not end: SIGKILL")
+                    tree.signal_tree(os.getpid(), signal.SIGKILL)
+                break
+            time.sleep(0.25)
+        proc.wait()
+        reader.join(timeout=2)
+        overlay.close()
+        if roots is not None:
+            roots.close()
+        stop_own_daemons(cmd, log)
+        if stop_wanted:
+            kill_game(log)                          # Wine leftovers the reaper adopted: without this it waits for the deadline
+        rc = proc.returncode
+        # `result ok` comes from the bridge too, even when the launch itself failed afterwards: an error line without a clean exit is a failure
+        if stop_wanted or rc == 0 or (reader.ok and not reader.error):
+            say("end (0)")
+            return 0
+        code, text = explain(reader.auth_error or reader.error or "código de saída %s" % rc, auth=reader.auth_error is not None)
+        tell(text)
+        say("end (%d): %s" % (code, reader.error or rc))
+        return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,0 +1,14 @@
+#!/bin/sh
+# couch-open-url <address> – Links from programs under Wine (launchers of Battle.net, Ubisoft,
+# Rockstar) open in the Vorbis OS browser (blueprint E94). Wine calls this script instead of
+# xdg-open (registry HKCU\Software\Wine\WineBrowser "Browsers", store/launchers.route_urls), e.g.
+# for "Sign in with Google" in Battle.net. Runs inside the Steam runtime container: sh only.
+# Handed over as a file; the home screen picks it up (wiring_launchers) and shows the address in the browser.
+dir="${COUCH_OPEN_URL_DIR:-$HOME/.local/state/couch/open-url}"
+case "$1" in
+  http://*|https://*) ;;
+  *) echo "couch-open-url: nur http(s)-Adressen" >&2; exit 1 ;;
+esac
+mkdir -p "$dir" || exit 1
+tmp="$dir/.$$.neu"
+printf '%s\n' "$1" > "$tmp" && mv -f "$tmp" "$dir/$(date +%s)-$$.url"

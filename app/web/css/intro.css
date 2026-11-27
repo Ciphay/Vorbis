@@ -1,0 +1,66 @@
+/* Intro animation "Aurora" (E103). Numeric values: tokens.css (intro animation block and E103-intro block).
+   No CSS transitions and no keyframes: components/intro.js sets the registered values on every frame
+   (--fx-o/x/y/s, --in-sweep, --in-ls, --in-w); the aurora is drawn by components/intro-sky.js. */
+.intro { position: fixed; inset: 0; z-index: var(--z-intro); overflow: hidden; background: var(--c-intro-bg);
+  display: flex; align-items: center; justify-content: center; opacity: var(--fx-o); pointer-events: none; }
+
+/* Aurora: WebGL surface or fallback made of soft light patches */
+.intro-sky { position: absolute; inset: 0; opacity: var(--fx-o); }
+.intro-gl, .intro-blobs { position: absolute; inset: 0; width: 100%; height: 100%; }
+.intro-blobs { overflow: hidden; background: var(--g-intro-deep); opacity: var(--fx-o); transform: scale(var(--fx-s)); }
+/* each layer extends beyond the edge (it drifts), the bands end softly (mask) */
+.intro-blobs > i { position: absolute; inset: var(--intro-blob-inset); transform: translate(var(--fx-x), var(--fx-y)) scale(var(--fx-s)); }
+.intro-blobs > i:nth-child(1) { background: var(--g-intro-blob-a); }
+.intro-blobs > i:nth-child(2) { background: var(--g-intro-blob-b); -webkit-mask-image: var(--g-intro-blob-mask); mask-image: var(--g-intro-blob-mask); }
+.intro-blobs > i:nth-child(3) { background: var(--g-intro-blob-c); -webkit-mask-image: var(--g-intro-blob-mask); mask-image: var(--g-intro-blob-mask); }
+.intro-blobs > i:nth-child(4) { background: var(--g-intro-blob-d); }
+
+/* Light behind the wordmark */
+.intro-halo { position: absolute; left: 50%; top: 50%; width: var(--intro-halo-w); height: var(--intro-halo-h);
+  margin: calc(var(--intro-halo-h) / -2) 0 0 calc(var(--intro-halo-w) / -2); background: var(--g-intro-halo);
+  opacity: var(--fx-o); transform: scale(var(--fx-s)); }
+
+/* Curtain: two halves with a soft edge, opening from the seam of light */
+.intro-curtain { position: absolute; left: 0; right: 0; height: calc(50% + var(--intro-feather)); transform: translateY(var(--fx-y)); }
+.intro-curtain.is-top { top: 0; background: var(--g-intro-curtain-top); }
+.intro-curtain.is-bottom { bottom: 0; background: var(--g-intro-curtain-bottom); }
+.intro-seam, .intro-seam-glow { position: absolute; left: 50%; top: 50%; }
+.intro-seam { width: var(--intro-seam-w); height: var(--intro-seam-h);
+  margin: calc(var(--intro-seam-h) / -2) 0 0 calc(var(--intro-seam-w) / -2); background: var(--g-intro-seam);
+  opacity: var(--fx-o); transform: scaleX(var(--fx-s)); }
+.intro-seam-glow { width: var(--intro-seam-glow-w); height: var(--intro-seam-glow-h);
+  margin: calc(var(--intro-seam-glow-h) / -2) 0 0 calc(var(--intro-seam-glow-w) / -2); background: var(--g-intro-seam-glow);
+  opacity: var(--fx-o); transform: scale(var(--fx-s), calc(var(--fx-s) * .6 + .4)); }
+
+/* Wordmark: "Vorbis OS" large, "LAUNCHER" letter-spaced below it */
+.intro-mark { position: relative; display: flex; flex-direction: column; align-items: center;
+  opacity: var(--fx-o); transform: translateY(var(--fx-y)) scale(var(--fx-s)); }
+.intro-word { position: relative; font-family: var(--font-intro); font-size: var(--fs-intro); line-height: var(--lh-intro); font-weight: var(--in-w);
+  letter-spacing: var(--ls-intro); padding-left: var(--ls-intro); font-kerning: none; white-space: nowrap; }
+.intro-glyphs { position: relative; }
+.intro-ch { position: relative; display: inline-block; color: var(--c-intro-logo); text-shadow: var(--intro-glow);
+  opacity: var(--fx-o); transform: translate(var(--fx-x), var(--fx-y)); }
+/* Trails: the same digit slightly behind (impression of motion blur), behind the digit */
+.intro-trail { position: absolute; inset: 0; padding-left: var(--ls-intro); }
+.intro-trail > span { display: inline-block; color: var(--c-intro-trail);
+  opacity: var(--fx-o); transform: translate(var(--fx-x), var(--fx-y)); }
+/* Shine: the same wordmark on top, only a bright streak is visible */
+.intro-shine { position: absolute; inset: 0; padding-left: var(--ls-intro); color: transparent; -webkit-text-fill-color: transparent;
+  background: var(--g-intro-shine); background-size: var(--intro-shine-size) 100%; background-repeat: no-repeat;
+  background-position: var(--in-sweep) 0; -webkit-background-clip: text; background-clip: text; opacity: var(--fx-o); }
+.intro-sub { margin-top: var(--intro-sub-gap); font-size: var(--fs-intro-sub); line-height: var(--lh-intro-sub); font-weight: var(--w-intro-sub);
+  color: var(--c-intro-sub); text-shadow: var(--intro-sub-glow); letter-spacing: var(--in-ls); padding-left: var(--in-ls); white-space: nowrap;
+  opacity: var(--fx-o); transform: translateY(var(--fx-y)); }
+
+/* ================================================================ E130: boot video and idle-mode video (components/intro-video.js)
+   The video on black and fully visible (16:10 of the Steam Deck: narrow margins left and right). The script sets the
+   opacity on every frame (--fx-o), again without transitions. */
+.intro-video { position: fixed; inset: 0; z-index: var(--z-intro); background: var(--c-intro-bg); opacity: var(--fx-o); pointer-events: none; }
+.intro-video > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* boot-videos picker (screens/boot-videos.js): grid of the media gallery (gallery.css .gal-*), plus the preview in the
+   tile, the loading bar and, bottom left, the note on the source */
+.bv-preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; visibility: hidden; }
+.bv-preview.is-on { visibility: visible; }
+.bv-bar { position: absolute; left: var(--bv-bar-inset); right: var(--bv-bar-inset); bottom: var(--bv-bar-inset); z-index: var(--z-content); }
+.bv-credit { position: absolute; left: var(--m-content); bottom: var(--hints-bottom); max-width: var(--bv-credit-w);
+  font-size: var(--fs-hint); line-height: var(--lh-small); color: var(--c-text-3); }

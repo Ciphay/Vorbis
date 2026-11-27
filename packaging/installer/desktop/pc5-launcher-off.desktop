@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Vorbis OS – Spielmodus aus
+Name[en]=Vorbis OS – game mode off
+Name[pt_BR]=Vorbis OS – Modo jogo desligado
+Name[pt]=Vorbis OS – Modo jogo desligado
+Comment=Der nächste Start des Spielmodus nimmt reines Steam (Notschalter).
+Comment[en]=The next game mode start uses plain Steam (kill switch).
+Comment[pt_BR]=O próximo início do modo jogo usa o Steam puro (chave de emergência).
+Comment[pt]=O próximo início do modo jogo usa o Steam puro (chave de emergência).
+Exec=@CTL@ off
+Icon=applications-games
+Terminal=false
+Categories=Game;

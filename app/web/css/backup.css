@@ -1,0 +1,8 @@
+/* Save and restore settings (E106, part P11), backup screen. Numeric values only in tokens.css (block E106-backup).
+   Skeleton of the flows (installer.css .flow, .flow-side, .saves-label, .saves-path): list on the left, on the right what is
+   being saved or the details of the selected backup. */
+.bk-side { display: flex; flex-direction: column; gap: var(--bk-block-gap); }
+.bk-block { display: flex; flex-direction: column; gap: var(--bk-gap); }
+.bk-facts { display: flex; flex-direction: column; gap: var(--bk-block-gap); }
+.bk-text { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--c-text-2); overflow-wrap: anywhere; }
+.bk-path { padding: var(--bk-path-pad); }

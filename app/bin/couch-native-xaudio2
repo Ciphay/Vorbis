@@ -1,0 +1,12 @@
+#!/usr/bin/bash
+# couch-native-xaudio2 <folder> – pre-launch command (blueprint E77): places Microsoft's XAudio2 as xaudio2_9.dll
+# next to the executable of a game that uses Sony's controller module (couch/launch/xaudio.py). Always ends
+# with 0 so the game starts even without it.
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"      # <release>/app/bin
+app="$(dirname "$here")"
+py="${COUCH_PYTHON:-}"
+if [[ -z "$py" ]]; then
+  if [[ -x /usr/bin/python3 ]]; then py=/usr/bin/python3; else py=python3; fi
+fi
+PYTHONPATH="$app" "$py" -B -m couch.launch.xaudio "$@" || true
+exit 0

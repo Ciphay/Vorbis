@@ -1,0 +1,68 @@
+/* Game view (E123): sections below the hub and trailer in the background.
+   js/components/hub-sections.js and trailer.js; the file loads hub-sections.js itself (index.html does not belong
+   to this part). Dimensions only from tokens.css: cards like those of the hub, facts and images like on the store page. */
+
+/* ---------------------------------------------------------------- Short description
+   One line below logo or title. The logo gives up height for it as for the
+   core's hint (has-note), "Last played" moves smaller into its line; with a hint it is dropped (hub.js). */
+.hub-tagline { position: absolute; left: 0; top: var(--hub-sub-top-note); max-width: var(--hub-logo-w);
+  font-size: var(--fs-body); line-height: var(--lh-body); color: var(--c-text-2); text-shadow: var(--shadow-text); }
+.hub.has-tagline .hub-logo { height: var(--hub-logo-h-note); }
+.hub.has-tagline .hub-sub { top: var(--hub-note-top); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+
+/* ---------------------------------------------------------------- Sections
+   Below the cards, with the spacing of a section. In Home without focus in the hub they lie below the edge of the screen,
+   with focus in the hub the heading peeks in at the bottom; Down leads in. */
+.hub-extra { position: absolute; left: 0; right: 0; top: calc(var(--hub-cards-top) + var(--card-h) + var(--section-mt));
+  display: flex; flex-direction: column; gap: var(--section-mt); }
+/* 07 2.4 "Section title … size 24, thin" */
+.hub-sec-title { margin-bottom: var(--st-gap-s); font-size: var(--fs-value); line-height: var(--lh-value); font-weight: var(--w-light);
+  color: var(--c-text-2); text-shadow: var(--shadow-text); }
+.hub-about-text { margin-top: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  text-shadow: var(--shadow-text); }
+/* Fakten in einer Reihe (Erschienen, Entwickler, Publisher, Genre, Metacritic) */
+.hub-facts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.hub-shots { margin-top: var(--st-gap); }
+/* More than four images: the row moves with the focus (--fx-x is set by the script), it runs off the right edge */
+.hub-shots-track { display: flex; gap: var(--st-gap-s); transform: translate3d(var(--fx-x), 0, 0);
+  transition: --fx-x var(--t-focus) var(--ease-out); }
+.hub-shot { flex: none; }
+.hub-news { display: grid; grid-template-columns: repeat(3, var(--card-w)); gap: var(--card-gap); }
+.hub-news-card { --r: var(--card-r); }
+.hub-news-title { font-size: var(--fs-value); line-height: var(--lh-value); font-weight: var(--w-strong); }
+
+/* Focus in the sections: the hub moves further up (the script sets --fx-y), logo, buttons, badges and cards
+   step back; the header with image and title stays at the top */
+.hub > .hub-logo, .hub > .hub-tagline, .hub > .hub-sub, .hub > .hub-note, .hub > .hub-actions, .hub > .hub-chips,
+.hub > .hub-cards {
+  opacity: var(--fx-o); transition: --fx-o var(--t-hub) var(--ease-std); }
+.hub.is-deep > .hub-logo, .hub.is-deep > .hub-tagline, .hub.is-deep > .hub-sub, .hub.is-deep > .hub-note, .hub.is-deep > .hub-actions,
+.hub.is-deep > .hub-chips, .hub.is-deep > .hub-cards { --fx-o: 0; }
+/* … likewise the sections above the focused one */
+.hub-sec { opacity: var(--fx-o); transition: --fx-o var(--t-hub) var(--ease-std); }
+.hub-sec.is-past { --fx-o: 0; }
+
+/* Smooth change when the synopsis (or the notice) appears or disappears: the logo slides up (its box shrinks, it stays anchored
+   at the bottom), "Last played" drops to the smaller line, and the synopsis fades in right after the logo starts to rise.
+   The hidden attribute no longer hides (display:none would cut the transition): the synopsis stays invisible in place. */
+@property --tg-o { syntax: "<number>"; inherits: false; initial-value: 1; }
+.hub > .hub-logo { transition: --fx-o var(--t-hub) var(--ease-std), height var(--t-expand) var(--ease-std); }
+.hub > .hub-sub { transition: --fx-o var(--t-hub) var(--ease-std), top var(--t-expand) var(--ease-std),
+  font-size var(--t-expand) var(--ease-std), line-height var(--t-expand) var(--ease-std); }
+.hub > .hub-tagline, .hub > .hub-note { display: block; --tg-o: 1; opacity: calc(var(--fx-o) * var(--tg-o));
+  transition: --fx-o var(--t-hub) var(--ease-std), --tg-o var(--t-expand) var(--ease-std) 140ms, top var(--t-expand) var(--ease-std); }
+.hub > .hub-tagline[hidden], .hub > .hub-note[hidden] { display: block !important; --tg-o: 0; visibility: hidden; pointer-events: none;
+  transition: --fx-o var(--t-hub) var(--ease-std), --tg-o 140ms var(--ease-std), visibility 0s linear 140ms; }
+
+/* ---------------------------------------------------------------- Trailer
+   Own layer directly above the background (same layer, later in the document) and below row and hub; with
+   the same dimming as an image so that text stays readable. Fading in and out only through --fx-o. */
+.trailer { position: absolute; inset: 0; z-index: var(--z-bg); overflow: hidden; pointer-events: none; background: transparent;
+  --fx-o: 0; opacity: var(--fx-o); transition: --fx-o var(--t-bd-fade) var(--ease-std); }
+.trailer.is-on { --fx-o: 1; }
+.trailer > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  /* bordas de cima e de baixo desvanecem sobre a arte do jogo (inclusive as barras pretas de trailers em cinemascope) */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 10%, #000 32%, #000 68%, transparent 90%);
+  mask-image: linear-gradient(to bottom, transparent 10%, #000 32%, #000 68%, transparent 90%); }
+.trailer-dim { position: absolute; inset: 0;
+  background: var(--g-art-text), var(--g-art-head), var(--g-art-top), var(--g-art-left), var(--g-art-bottom); }

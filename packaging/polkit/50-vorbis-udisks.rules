@@ -1,0 +1,12 @@
+// Vorbis OS: let the console user mount disks (Settings › Storage › Start on a not mounted disk).
+// The game mode session has no seat of its own, so udisks answers "NotAuthorizedCanObtain" without this rule.
+// Install once, as root (replace rafael with the console user if it is another one):
+//   sudo install -m 644 50-vorbis-udisks.rules /etc/polkit-1/rules.d/
+polkit.addRule(function(action, subject) {
+    if (subject.user == "rafael" &&
+        (action.id == "org.freedesktop.udisks2.filesystem-mount" ||
+         action.id == "org.freedesktop.udisks2.filesystem-mount-system" ||
+         action.id == "org.freedesktop.udisks2.filesystem-mount-other-seat")) {
+        return polkit.Result.YES;
+    }
+});

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Vorbis OS – Zustand
+Name[en]=Vorbis OS – status
+Name[pt_BR]=Vorbis OS – Estado
+Name[pt]=Vorbis OS – Estado
+Comment=Fassung, Sicherungen und Haken von Vorbis OS anzeigen.
+Comment[en]=Show Vorbis OS version, safeguards and hook.
+Comment[pt_BR]=Mostrar a versão, os backups e o hook do Vorbis OS.
+Comment[pt]=Mostrar a versão, os backups e o hook do Vorbis OS.
+Exec=@CTL@ status
+Icon=applications-games
+Terminal=true
+Categories=Game;

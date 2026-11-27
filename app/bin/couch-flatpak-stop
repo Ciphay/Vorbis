@@ -1,0 +1,327 @@
+#!/usr/bin/python3
+"""couch-flatpak-stop [--dry-run] <entry-id>
+
+Politely asks the Flatpak instances of an app started by couch (Eden, Cemu, YouTube, Kodi, Chrome)
+to quit. Called as LaunchSpec.polite_stop (E5).
+
+Why a script of its own: Flatpak programs are not in the cgroup of the launcher, and the
+PID at the window (_NET_WM_PID) is the PID inside the sandbox. "flatpak kill <app name>" would hit every
+instance of the app, including one in the user's nested desktop. Therefore:
+
+  1. find our reaper for this entry: process name "reaper", command line
+     "SteamLaunch AppId=<number from our range>", environment COUCH_ENTRY_ID=<entry-id>,
+  2. collect its descendants (parent chain in /proc),
+  3. compare with "flatpak ps --columns=instance,pid,child-pid,application": only instances
+     whose processes are descendants,
+  4. send SIGTERM to the programs in these sandboxes (descendants of child-pid, without the bwrap processes of the
+     instances), via pidfd with a check of start time and parent chain,
+  5. wait until the sandboxes are empty, at most half the grace period (COUCH_KILL_GRACE, set by
+     the AppManager for exactly this app).
+
+Why not "flatpak kill <instance>" (until E99): It sends SIGKILL to the first process of the
+sandbox (Flatpak 1.18), and with it everything inside dies; Kodi lost resume points that way, Eden and
+Cemu settings that they write only on exit. Why not SIGTERM to child-pid: That is
+bwrap's init in the PID namespace, and it discards signals from outside for which it has no handler.
+The launch scripts in the sandbox (Kodi: sh with trap, Eden and Cemu: bash without exec) receive the
+signal; the actual program receives it too if its script does not pass it on. If
+something is still alive after the deadline, the AppManager takes over (SIGTERM to the main child, after the grace period
+SIGKILL to all descendants of the reaper, so also to the sandbox).
+
+Never terminates by app name; signals go only to descendants of the own reaper.
+
+  --dry-run        only show what would happen
+  --proc DIR       another /proc tree (tests); its PIDs are made up, no signal goes out
+  --ps-file FILE   read the output of "flatpak ps" from a file (tests)
+
+Return: 0 = request delivered (or found in dry run/test mode), 3 = no own instance
+or no program in it found (then SIGTERM to the main child suffices), 1 = flatpak ps failed
+or the request reached nobody, 2 = usage error.
+In test mode (COUCH_TEST_ROOT set) no signal goes out, it is only
+noted in <state>/writes.log.
+
+Status: checked with dummies (made-up process tree, made-up "flatpak ps" output, own
+processes as sandbox). Not yet run against a real Flatpak.
+"""
+import argparse
+import os
+import select
+import signal
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+from couch.proc import tree  # noqa: E402
+
+# Range of our app IDs (blueprint E3). Steam's own reapers carry real Steam IDs.
+APP_ID_MIN = 0x7F000000
+APP_ID_MAX = 0x7FFFFFFF
+PS_ARGV = ["flatpak", "ps", "--columns=instance,pid,child-pid,application"]
+KILL_GRACE = 8.0            # like proc/manager.KILL_GRACE, in case the AppManager passes nothing
+SANDBOX_SHARE = 0.5         # share of the grace period this script waits for the sandbox to end
+
+
+def read_bytes(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def reaper_app_id(cmdline):
+    """App ID from "… SteamLaunch AppId=<n> … -- command" (as Gamescope reads it), otherwise None."""
+    args = [a.decode("utf-8", "replace") for a in cmdline.split(b"\0") if a]
+    if "--" in args:
+        args = args[:args.index("--")]
+    if "SteamLaunch" not in args:
+        return None
+    for arg in args[args.index("SteamLaunch") + 1:]:
+        if arg.startswith("AppId="):
+            try:
+                return int(arg[6:])
+            except ValueError:
+                return None
+    return None
+
+
+def stat_fields(stat):
+    """(PPid, start time) from /proc/<pid>/stat; the process name in parentheses may contain
+    spaces. Start time None if it is missing (made-up /proc tree)."""
+    try:
+        text = stat.decode("utf-8", "replace")
+        rest = text[text.rindex(")") + 2:].split()
+        ppid = int(rest[1])
+    except (ValueError, IndexError):
+        return None, None
+    try:
+        return ppid, int(rest[19])
+    except (ValueError, IndexError):
+        return ppid, None
+
+
+def scan(proc, entry_id):
+    """(reaper, parents, start times, names): our reapers for the entry as {pid: app_id}, plus
+    per process {pid: ppid}, {pid: start time} and {pid: process name}."""
+    needle = b"COUCH_ENTRY_ID=" + entry_id.encode()
+    uid = os.getuid()
+    reapers, parents, starts, names = {}, {}, {}, {}
+    try:
+        listing = os.listdir(proc)
+    except OSError:
+        return reapers, parents, starts, names
+    for name in listing:
+        if not name.isdigit():
+            continue
+        base = os.path.join(proc, name)
+        stat = read_bytes(os.path.join(base, "stat"))
+        ppid, start = stat_fields(stat) if stat else (None, None)
+        if ppid is None:
+            continue
+        pid = int(name)
+        parents[pid] = ppid
+        starts[pid] = start
+        comm = (read_bytes(os.path.join(base, "comm")) or b"").strip()
+        names[pid] = comm.decode("utf-8", "replace")
+        if comm != b"reaper":
+            continue
+        try:
+            if os.stat(base).st_uid != uid:
+                continue
+        except OSError:
+            continue
+        app_id = reaper_app_id(read_bytes(os.path.join(base, "cmdline")) or b"")
+        if app_id is None or not APP_ID_MIN <= app_id <= APP_ID_MAX:
+            continue
+        environ = read_bytes(os.path.join(base, "environ")) or b""
+        if needle in environ.split(b"\0"):
+            reapers[pid] = app_id
+    return reapers, parents, starts, names
+
+
+def descendants(parents, roots):
+    children = {}
+    for pid, ppid in parents.items():
+        children.setdefault(ppid, []).append(pid)
+    found, todo = set(), list(roots)
+    while todo:
+        for kid in children.get(todo.pop(), []):
+            if kid not in found:
+                found.add(kid)
+                todo.append(kid)
+    return found
+
+
+def parse_ps(text):
+    rows = []
+    for line in text.splitlines():
+        parts = [p.strip() for p in (line.split("\t") if "\t" in line else line.split())]
+        if len(parts) < 4 or not parts[0].isdigit() or not parts[1].isdigit():
+            continue
+        rows.append({"instance": parts[0], "pid": int(parts[1]),
+                     "child_pid": int(parts[2]) if parts[2].isdigit() else 0,
+                     "application": parts[3]})
+    return rows
+
+
+def flatpak_ps(ps_file):
+    if ps_file:
+        with open(ps_file, encoding="utf-8") as fh:
+            return parse_ps(fh.read())
+    done = subprocess.run(PS_ARGV, capture_output=True, text=True, timeout=10,
+                          stdin=subprocess.DEVNULL, check=False)
+    if done.returncode != 0:
+        raise OSError("flatpak ps ended with %d: %s" % (done.returncode, done.stderr.strip()))
+    return parse_ps(done.stdout)
+
+
+def note_write(root, argv):
+    """Test mode: only note the command (like couch.system.run_write)."""
+    try:
+        folder = os.path.join(root, "state")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "writes.log"), "a", encoding="utf-8") as fh:
+            fh.write("%s couch-flatpak-stop: %s\n" % (time.strftime("%F %T"), " ".join(argv)))
+    except OSError:
+        pass
+
+
+def grace():
+    try:
+        return max(0.0, float(os.environ.get("COUCH_KILL_GRACE", "") or KILL_GRACE))
+    except ValueError:
+        return KILL_GRACE
+
+
+def hold(pid, start):
+    """pidfd to exactly this process (PID with start time) or None."""
+    if start is None:
+        return None
+    try:
+        fd = os.pidfd_open(pid)
+    except OSError:
+        return None
+    info = tree.read_stat(pid)
+    if info is None or info.starttime != start or info.state in ("Z", "X"):
+        os.close(fd)
+        return None
+    return fd
+
+
+def wait_empty(fds, seconds):
+    """Waits until the processes behind the pidfds end, at most seconds. Returns: the still
+    living pidfds."""
+    left = set(fds)
+    poller = select.poll()
+    for fd in left:
+        poller.register(fd, select.POLLIN)
+    deadline = time.monotonic() + seconds
+    while left:
+        ms = (deadline - time.monotonic()) * 1000
+        if ms <= 0:
+            break
+        for fd, _event in poller.poll(ms):
+            left.discard(fd)
+            poller.unregister(fd)
+    return left
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[1], add_help=True)
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--proc", default="/proc")
+    ap.add_argument("--ps-file", default="")
+    ap.add_argument("entry_id", nargs="?", default=os.environ.get("COUCH_ENTRY_ID", ""))
+    args = ap.parse_args(argv)
+    if not args.entry_id:
+        print("couch-flatpak-stop: entry missing (argument or COUCH_ENTRY_ID)", file=sys.stderr)
+        return 2
+
+    reapers, parents, starts, names = scan(args.proc, args.entry_id)
+    if not reapers:
+        print("no running reaper for %s" % args.entry_id)
+        return 3
+    family = descendants(parents, reapers)
+    for pid, app_id in sorted(reapers.items()):
+        print("Entry %s: reaper %d (AppId %d), %d descendants in total"
+              % (args.entry_id, pid, app_id, len(family)))
+    try:
+        rows = flatpak_ps(args.ps_file)
+    except (OSError, subprocess.TimeoutExpired) as err:
+        print("couch-flatpak-stop: %s" % err, file=sys.stderr)
+        return 1
+
+    ours = [r for r in rows if r["pid"] in family or r["child_pid"] in family]
+    for row in rows:
+        if row not in ours:
+            print("not touched: instance %s (%s, PID %d): does not belong to this entry"
+                  % (row["instance"], row["application"], row["pid"]))
+    if not ours:
+        print("no Flatpak instance among the descendants")
+        return 3
+
+    # Programs per sandbox: descendants of its init, without the bwrap processes of the instances themselves
+    # (also nested, K3). owner = init, over which the parent chain must run when sending.
+    infra = {r["pid"] for r in ours} | {r["child_pid"] for r in ours if r["child_pid"]}
+    sandboxes = [r for r in ours if r["child_pid"] in family]
+    owner = {}
+    for row in sandboxes:
+        inside = sorted(descendants(parents, [row["child_pid"]]) - infra)
+        for pid in inside:
+            owner.setdefault(pid, row["child_pid"])
+        print("Instance %s (%s, PID %d): %d programs in the sandbox: %s"
+              % (row["instance"], row["application"], row["pid"], len(inside),
+                 ", ".join("%d %s" % (pid, names.get(pid, "?")) for pid in inside) or "none"))
+    targets = sorted(owner)
+    if not targets:
+        print("no program found in the own sandboxes")
+        return 3
+
+    test_root = os.environ.get("COUCH_TEST_ROOT") or ""
+    invented = os.path.realpath(args.proc) != "/proc"
+    labels = ["Instanz %s (%s, PID %d)" % (r["instance"], r["application"], r["pid"]) for r in sandboxes]
+    if args.dry_run or (invented and not test_root):
+        for label in labels:
+            print("would terminate: %s" % label)
+        for pid in targets:
+            print("would send SIGTERM: PID %d (%s)" % (pid, names.get(pid, "?")))
+        if invented and not args.dry_run:
+            print("made-up /proc tree (%s): no signal goes out" % args.proc)
+        return 0
+    if test_root:
+        for pid in targets:
+            note_write(test_root, ["kill", "-TERM", str(pid)])
+        for label in labels:
+            print("Test mode, only noted: %s" % label)
+        return 0
+
+    # First pin down the inits (their end is waited for), then ask
+    inits = {}
+    for row in sandboxes:
+        fd = hold(row["child_pid"], starts.get(row["child_pid"]))
+        if fd is not None:
+            inits[fd] = row
+    sent = []
+    for pid in targets:
+        if tree.send_checked(pid, starts.get(pid), owner[pid], signal.SIGTERM):
+            sent.append(pid)
+    for label in labels:
+        print("terminating: %s" % label)
+    print("SIGTERM to %d of %d programs: %s" % (len(sent), len(targets), " ".join(map(str, sent)) or "-"))
+    t0 = time.monotonic()
+    try:
+        left = wait_empty(list(inits), grace() * SANDBOX_SHARE) if sent else set(inits)
+        for fd, row in inits.items():
+            if fd in left:
+                print("Instance %s still running after %.1f s: the AppManager takes the rest"
+                      % (row["instance"], time.monotonic() - t0))
+            else:
+                print("Instance %s ended after %.1f s" % (row["instance"], time.monotonic() - t0))
+    finally:
+        for fd in inits:
+            os.close(fd)
+    return 0 if sent else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

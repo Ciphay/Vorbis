@@ -1,0 +1,197 @@
+/* Home: header row, tile row, background, hub (07 section 2). Numeric values: tokens.css. */
+
+/* ---------------------------------------------------------------- Animated background (E33, js/components/backdrop.js)
+   Five large layers: three light areas and two image layers. Only transform is moved (by the script,
+   at a low frame rate), only opacity is cross-faded. No filter on these surfaces. */
+.backdrop { position: absolute; inset: 0; overflow: hidden; background: var(--c-bg); z-index: var(--z-bg); }
+/* The light areas lie below the image layers: when an image is fully faded in, they disappear
+   without a transition (covered), and when going back to "no image" they are already there before the image fades out */
+.bd-flow { position: absolute; inset: 0; background: var(--g-art-default); }
+.bd-flow.is-off { visibility: hidden; }
+.bd-blob { position: absolute; left: var(--bd-blob-x); top: var(--bd-blob-y); width: var(--bd-blob-w); height: var(--bd-blob-h);
+  border-radius: 50%; will-change: transform; }
+.bd-blob.is-a { background: radial-gradient(closest-side, var(--c-bd-a), var(--c-none)); }
+.bd-blob.is-b { background: radial-gradient(closest-side, var(--c-bd-b), var(--c-none)); }
+.bd-blob.is-c { background: radial-gradient(closest-side, var(--c-bd-c), var(--c-none)); }
+.bd-layer { position: absolute; inset: 0; --fx-o: 0; opacity: var(--fx-o); will-change: opacity; transition: --fx-o var(--t-bd-fade) var(--ease-std); }
+.bd-layer.is-on { --fx-o: 1; }
+.bd-layer.is-cut { transition: none; }
+.bd-layer > img { width: 100%; height: 100%; object-fit: cover; will-change: transform; }
+/* Dimming so that text stays readable (07 section 2.3), plus a field behind logo, subline
+   and buttons: even on a bright image the text there sits on a dark ground. */
+.bd-dim { position: absolute; inset: 0; background: var(--g-art-top), var(--g-art-left), var(--g-art-bottom); }
+.backdrop.has-art .bd-dim { background: var(--g-art-text), var(--g-art-head), var(--g-art-top), var(--g-art-left), var(--g-art-bottom); }
+
+/* ---------------------------------------------------------------- Header row */
+.home-head { position: absolute; left: var(--m-head); top: var(--head-top); z-index: var(--z-head); display: flex; gap: var(--tab-gap);
+  font-size: var(--fs-tab); line-height: var(--head-lh); opacity: var(--fx-o); transition: --fx-o var(--t-hub) var(--ease-std); }
+.tab { position: relative; padding: 0 var(--tab-pad); margin: 0 calc(-1 * var(--tab-pad)); border-radius: var(--tab-r); --r: var(--tab-r);
+  color: var(--c-text-3); font-weight: var(--w-light); white-space: nowrap; }
+.tab.is-active { color: var(--c-text); font-weight: var(--w-strong); }
+/* Every tab is as wide as its bold weight (invisible double text without height): on
+   switching, the header row stays put (07 2.1), "Media" does not shift by a few pixels */
+.tab::before { content: attr(data-label); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: var(--w-strong); }
+
+/* Status bar: one row, right-aligned up to x=1832. From the right: clock, network, battery, then in the Home
+   power (center ≈1625, place of the profile) and the gear (≈1521). */
+.status { position: absolute; right: var(--m-status-right); top: var(--status-top); height: var(--status-h); z-index: var(--z-head);
+  display: flex; align-items: center; justify-content: flex-end; gap: var(--status-gap); opacity: var(--fx-o); transition: --fx-o var(--t-overlay-in) var(--ease-out); }
+.status-clock { flex: none; font-size: var(--fs-tab); line-height: var(--status-h); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status-gear, .status-power { position: relative; flex: none; width: var(--status-h); height: var(--status-h); border-radius: 50%; --r: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: var(--ic-head); }
+.status-gear + .status-power { margin-left: var(--status-pair-gap); }
+.status-mini { flex: 0 1 auto; min-width: 0; height: var(--status-h); display: flex; align-items: center; gap: var(--ic-mini-gap); font-size: var(--ic-mini); }
+.status-mini .is-off { color: var(--c-text-off); }
+/* Control Center above the Home: its header row and tabs step back; they otherwise showed
+   blurred behind the Control Center's clock */
+html.is-overlaid .status, html.is-overlaid .home-head { --fx-o: 0; }
+.status-mini .battery.is-low { color: var(--c-warn); }
+/* Running download (Home only): icon and progress to the left of the battery */
+.status-dl { flex: none; height: var(--status-h); display: flex; align-items: center; gap: var(--status-dl-gap); font-size: var(--ic-mini); }
+.status-dl-pct { font-size: var(--fs-caption); color: var(--c-text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* E107: sleep-mode timer (components/statusbar.js), built like the download icon */
+.status-timer { flex: none; height: var(--status-h); display: flex; align-items: center; gap: var(--status-timer-gap); font-size: var(--ic-mini); }
+.status-timer-left { font-size: var(--fs-caption); color: var(--c-text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- Tile row */
+.home-rows { position: absolute; left: 0; right: 0; top: var(--row-top); height: var(--tile-focus); z-index: var(--z-content);
+  opacity: var(--fx-o); transform: translate(0, var(--fx-y)); transition: --fx-o var(--t-hub) var(--ease-std), --fx-y var(--t-hub) var(--ease-std); }
+.tile-row { position: absolute; inset: 0; opacity: var(--fx-o); transform: translate(var(--fx-x), 0);
+  transition: --fx-o var(--t-tab) var(--ease-std), --fx-x var(--t-tab) var(--ease-std); }
+.tile-row.is-off { --fx-o: 0; }
+.tile-row[data-area="games"].is-off { --fx-x: calc(-1 * var(--shift-tab)); }
+.tile-row[data-area="media"].is-off { --fx-x: var(--shift-tab); }
+.tile { position: absolute; left: 0; top: 0; width: var(--tile-focus); height: var(--tile-focus); border-radius: var(--tile-r); --r: var(--tile-r);
+  transform-origin: top left;
+  --fx-x: calc(var(--row-next-x) + (var(--d, 1) - 1) * var(--tile-pitch)); --fx-s: var(--tile-scale);
+  transform: translate3d(var(--fx-x), 0, 0) scale(var(--fx-s));
+  transition: --fx-x var(--t-row) var(--ease-out), --fx-s var(--t-row) var(--ease-out); will-change: transform; }
+.tile.is-before { --fx-x: calc(var(--row-prev-x) + (var(--d, -1) + 1) * var(--tile-pitch)); }
+.tile.is-current { --fx-x: var(--m-content); --fx-s: 1; box-shadow: var(--shadow-tile); }
+.tile-row.is-fast .tile { transition-duration: var(--t-row-fast); }
+/* Moving a tile (E69): the chosen tile carries a colored border, the others step back */
+.tile.is-moving { box-shadow: 0 0 0 var(--tile-move-w) var(--c-accent), var(--shadow-tile); }
+.tile-row.is-moving .tile:not(.is-moving) { opacity: var(--tile-move-dim); }
+.tile-row.is-still .tile { transition: none; }
+.tile .art.is-sys > .ic { font-size: var(--ic-tile); }
+.tile .art-appicon { width: var(--ic-tile); height: var(--ic-tile); object-fit: contain; }
+/* Game tiles carry no text (07 2.2): the source's mark sits next to the title of the
+   focus tile; "not available" shows the tile dimmed (art.is-dim), not as a sign in the image */
+.tile-run { position: absolute; right: var(--tile-badge-inset); top: var(--tile-badge-inset); width: var(--run-dot); height: var(--run-dot); border-radius: 50%;
+  background: var(--c-ok); box-shadow: var(--shadow-text); opacity: 0; }
+.tile.is-running .tile-run { opacity: 1; }
+
+/* Title next to the focus tile, flush with its successor */
+.rowlabel { position: absolute; left: var(--row-next-x); top: var(--rowlabel-top); max-width: var(--rowlabel-w); height: var(--rowlabel-lh); z-index: var(--z-content);
+  display: flex; align-items: center; gap: var(--rowlabel-gap); font-size: var(--fs-body); line-height: var(--rowlabel-lh);
+  opacity: var(--fx-o); transform: translate(0, var(--fx-y)); transition: --fx-o var(--t-title-in) linear, --fx-y var(--t-hub) var(--ease-std); }
+.rowlabel.is-out { --fx-o: 0; transition-duration: var(--t-title-out), var(--t-hub); }
+.mark { flex: none; height: var(--badge-h); padding: 0 var(--badge-pad); border-radius: var(--badge-r); background: var(--c-mark); color: var(--c-text);
+  font-size: var(--fs-small); font-weight: var(--w-strong); letter-spacing: var(--ls-badge); line-height: var(--badge-h); white-space: nowrap; }
+.mark.is-unavailable, .mark.is-not-installed { background: var(--c-mark-warn); color: var(--c-mark-warn-text); }
+.mark.is-running { background: var(--c-ok); color: var(--c-badge-text); }
+
+/* ---------------------------------------------------------------- Hub */
+.hub { position: absolute; left: var(--m-content); right: var(--m-content); top: var(--hub-top); bottom: 0; z-index: var(--z-content);
+  transform: translate3d(0, var(--fx-y), 0); transition: --fx-y var(--t-hub) var(--ease-std); will-change: transform; }
+.hub-logo { position: absolute; left: 0; top: 0; width: var(--hub-logo-w); height: var(--hub-logo-h); display: flex; align-items: flex-end; }
+/* Light rim and shadow: a dark logo stays readable on a dark ground, a light one on a light one */
+.hub-logo > img { max-width: var(--hub-logo-img-w); max-height: 100%; object-fit: contain; object-position: left bottom; -webkit-filter: var(--glow-logo); filter: var(--glow-logo);
+  /* E127: shifted per game (in heights of the box) and scaled, from the lower left corner (components/hub.js) */
+  transform-origin: left bottom;
+  transform: translate(calc(var(--logo-x) * var(--hub-logo-h)), calc(var(--logo-y) * var(--hub-logo-h))) scale(var(--logo-s)); }
+/* The background already carries the title lettering in the image: show nothing twice */
+.hub.is-titled .hub-logo { visibility: hidden; }
+/* Inner padding the width of the shadow, compensated by a negative margin: the clipping (overflow)
+   would otherwise cut the shadow off at the box, visible as a dark edge on bright images */
+.hub-title { max-width: calc(100% + 2 * var(--hub-title-pad)); padding: var(--hub-title-pad); margin: calc(-1 * var(--hub-title-pad));
+  font-size: var(--fs-logo); font-weight: var(--w-strong); line-height: var(--lh-logo); letter-spacing: var(--ls-logo);
+  text-shadow: var(--shadow-logo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-title.is-m, .hub-title.is-s { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.hub-title.is-m { font-size: var(--fs-logo-m); line-height: var(--lh-logo-m); }
+.hub-title.is-s { font-size: var(--fs-logo-s); line-height: var(--lh-logo-s); }
+.hub-sub { position: absolute; left: 0; top: var(--hub-sub-top); max-width: var(--hub-logo-w); font-size: var(--fs-body); line-height: var(--lh-body); color: var(--c-text-2); }
+/* Notice from the core (field note) below the subline; the logo gives up some height for it */
+.hub-note { position: absolute; left: 0; top: var(--hub-note-top); max-width: var(--hub-logo-w); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-2);
+  text-shadow: var(--shadow-text); }
+.hub.has-note .hub-logo { height: var(--hub-logo-h-note); }
+.hub.has-note .hub-sub { top: var(--hub-sub-top-note); }
+.hub-sub { text-shadow: var(--shadow-text); }
+.chip.is-warn { color: var(--c-warn); }
+.chip.is-warn > span { color: var(--c-text); }
+.hub-actions { position: absolute; left: 0; top: var(--hub-actions-top); display: flex; gap: var(--btn-gap); }
+/* Secondary button (close game, desktop mode): gray pill, ≈376 wide (07 2.4) */
+.hub-second { min-width: var(--btn-second-w); max-width: none; }
+.hub-about-btn { gap: var(--st-account-gap); }
+.hub-chips { position: absolute; right: 0; top: var(--hub-chips-top); display: flex; gap: var(--chip-gap); }
+.chip { height: var(--chip-h); padding: 0 var(--chip-pad); border-radius: var(--chip-r); background: var(--c-chip); display: flex; align-items: center; gap: var(--chip-in-gap);
+  font-size: var(--fs-caption); color: var(--c-text-2); white-space: nowrap; }
+.chip b { color: var(--c-text); font-weight: var(--w-strong); }
+.chip .ic { font-size: var(--ic-chip); }
+.hub-cards { position: absolute; left: 0; top: var(--hub-cards-top); display: flex; gap: var(--card-gap); }
+/* Store tile: cards with image (free at Epic, offers), selectable; text at the bottom on a dark gradient */
+.hub-store { gap: var(--sc-gap); }
+/* … and via "Open" (request 2026-10-21): the cards take the place of the buttons, which move below */
+.hub.is-store .hub-store { top: var(--hub-actions-top); }
+.hub.is-store .hub-actions { top: var(--hub-store-actions-top); }
+.hub-sc { position: relative; flex: none; width: var(--sc-w); height: var(--sc-h); border-radius: var(--card-r); --r: var(--card-r); background: var(--c-card); }
+.hub-sc > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.hub-sc-text { position: absolute; left: 0; right: 0; bottom: 0; padding: var(--sc-pad-top) var(--sc-pad) var(--sc-pad);
+  border-radius: 0 0 var(--card-r) var(--card-r); background: var(--g-sc-shade); }
+.hub-sc-label { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--c-text-2); }
+.hub-sc-title { font-size: var(--fs-value); line-height: var(--lh-value); font-weight: var(--w-strong); }
+.hub-sc-value { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--c-text-2); }
+.hub-card { width: var(--card-w); height: var(--card-h); padding: var(--card-pad-y) var(--card-pad-x); border-radius: var(--card-r); background: var(--c-card);
+  display: flex; flex-direction: column; justify-content: space-between; }
+.hub-card-label { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-2); }
+.hub-card-value { font-size: var(--fs-value); line-height: var(--lh-value); font-weight: var(--w-strong); }
+
+/* Header of the entry while the hub is open */
+.mini { position: absolute; left: 0; top: 0; right: 0; --fx-o: 0; opacity: var(--fx-o); z-index: var(--z-head); transition: --fx-o var(--t-hub) var(--ease-std); }
+.mini-art { position: absolute; left: var(--mini-pos); top: var(--mini-pos); width: var(--mini-size); height: var(--mini-size); border-radius: var(--mini-r); overflow: hidden; }
+.mini-art .art.is-sys > .ic { font-size: var(--ic-mini-tile); }
+.mini-title { position: absolute; left: var(--m-content); top: var(--mini-title-top); max-width: var(--mini-title-w); height: var(--rowlabel-lh);
+  display: flex; align-items: center; gap: var(--mini-title-gap); font-size: var(--fs-body); line-height: var(--rowlabel-lh); }
+
+/* State B: focus in the hub. Row and tabs fade out, the hub moves up. */
+.home.is-hub .hub, .hub-screen .hub { --fx-y: var(--hub-shift); }
+.home.is-hub .home-rows, .home.is-hub .rowlabel { --fx-o: 0; --fx-y: var(--hub-row-shift); }
+.home.is-hub .home-head { --fx-o: 0; }
+.home.is-hub .mini, .hub-screen .mini { --fx-o: 1; }
+
+/* Options menu: right next to the focus tile, top edge like the row (the exact position at the
+   chosen tile is set by entry-actions.js; this applies when no tile is named) */
+.menu-entry { left: var(--menu-left); top: var(--menu-top); }
+/* Power menu of the Home: overlay.css .menu-power.is-top (the same building block as in the Control Center) */
+/* Menu in the middle of the screen (choice of the start file) with a header */
+/* centred on the screen, also vertically (disk choice when installing); `translate` is separate from the open animation's transform */
+.menu-mid { left: calc(50% - var(--dialog-w) / 2); top: 50%; translate: 0 -50%; width: var(--dialog-w); max-height: var(--menu-max-h); overflow: hidden; transform-origin: center; }
+.menu-center { left: calc(50% - var(--dialog-w) / 2); top: var(--menu-top); width: var(--dialog-w); max-height: var(--menu-max-h); overflow: hidden; transform-origin: top center; }
+.menu-title { padding: var(--menu-gap) var(--menu-pad-x); font-size: var(--fs-value); line-height: var(--lh-value); color: var(--c-text-2); }
+/* Unobtrusive display at the bottom right while all images are loading */
+.home-note { position: absolute; right: var(--home-note-right); bottom: var(--home-note-bottom); z-index: var(--z-head); display: flex; align-items: center; gap: var(--hint-key-gap);
+  font-size: var(--fs-hint); color: var(--c-text-3); white-space: nowrap; }
+.home-note > .ic { font-size: var(--ic-home-note); }
+/* The library does not respond (E99): the same field, but at the top right below the status bar and
+   above the tile row (at the bottom it would lie on the hub's cards); the icon in the warning color */
+.home-note.is-warn { top: var(--home-warn-top); bottom: auto; right: var(--m-status-right); }
+.home-note.is-warn > .ic { color: var(--c-warn); }
+.home.is-hub .home-note { opacity: 0; }
+
+/* Installation in progress (Aurelia): small bar below the Home block (outside it) and bar on the game page */
+.tile-prog { position: absolute; left: 0; right: 0; top: calc(100% + 1.2rem); height: .4rem; z-index: 2; opacity: 0; background: rgba(255,255,255,.22);
+  transition: opacity var(--t-focus) var(--ease-std); pointer-events: none; }
+.tile.is-installing .tile-prog { opacity: 1; }
+.hub-prog { position: absolute; left: 0; top: var(--hub-sub-top); height: var(--lh-body); width: var(--hub-logo-w); display: flex; align-items: center; gap: 1.6rem; }   /* as wide as the description line above (same max width) */
+.hub.has-tagline .hub-prog, .hub.has-note .hub-prog { top: var(--hub-note-top); height: var(--lh-caption); }
+.hub.is-installing .hub-sub { visibility: hidden; }          /* the bar takes the place of the "Last played" line */
+.hub-prog > .progress { flex: 1; height: .8rem; border-radius: .4rem; }
+.hub-prog-text { flex: none; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-2); text-shadow: var(--shadow-text); white-space: nowrap; }
+.hub-prog[hidden] { display: none; }
+
+/* Cards and short description below the main button, until the game's details are there (skel-bar in base.css) */
+.hub-card.is-skel { pointer-events: none; display: flex; flex-direction: column; justify-content: center; gap: 1.4rem; }
+.hub-card.is-skel .skel-bar:first-child { --skel-w: 38%; height: 1.2rem; }
+.hub-card.is-skel .skel-bar:last-child { --skel-w: 72%; }
+.hub-tagline.is-skel { overflow: hidden; }
+.hub-tagline.is-skel .skel-bar { --skel-w: 55%; height: 1.4rem; margin-top: .4rem; }

@@ -1,0 +1,97 @@
+#!/usr/bin/bash
+# Entry point of the Home process. The supervisor (session/supervisor.py) starts this file from
+# the release; tools/run-headless starts it directly in tests.
+#
+# Return values (plan 3.3):  0 = end session   10 = handover to Steam (<run>/handover.json)
+#                               alles andere = Absturz bzw. Fehlstart
+# Log: <state>/home.log, rotated from 1 MiB (home.log.1 … .3). So even a Python that
+# does not start at all ends up in the log.
+# COUCH_LOG_STDERR=1 sends the output to the terminal instead.
+
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"     # <release>/app
+release="$(dirname "$here")"
+cd "$release" || exit 70
+
+# E104: "couch-home --check [--json]" only checks whether the runtime is there (app/couch/depcheck.py), with
+# the same Python as Home. Starts nothing, creates nothing: also works without a test folder and session.
+if [[ "${1:-}" == --check ]]; then
+  py="${COUCH_PYTHON:-}"
+  if [[ -z "$py" ]]; then
+    if [[ -x /usr/bin/python3 ]]; then py=/usr/bin/python3; else py=python3; fi
+  fi
+  exec "$py" -I "$here/couch/depcheck.py" "${@:2}"
+  case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
+    en*) echo "couch-home: Python cannot be run: $py" >&2 ;;
+    *)   echo "couch-home: Python nicht ausführbar: $py" >&2 ;;
+  esac
+  exit 1
+fi
+
+# Test mode without a test folder: all locations would point to the user's real folders, and not every write path
+# would be switched off. Better not to start at all then (before anything is created here).
+if [[ "${COUCH_TEST:-}" == 1 && -z "${COUCH_TEST_ROOT:-}" ]]; then
+  echo "couch-home: COUCH_TEST=1 ohne COUCH_TEST_ROOT. Der Prüfmodus braucht seinen Ordner; nichts gestartet." >&2
+  exit 2
+fi
+
+if [[ -n "${COUCH_TEST_ROOT:-}" ]]; then
+  state="$COUCH_TEST_ROOT/state"
+else
+  state="$HOME/.local/state/couch"
+fi
+
+# The system's Python as in session/couch-session, not some other one further ahead in PATH
+# (~/.local/bin, Homebrew): it lacked GTK and WebKit, and Home crashed right at start
+py="${COUCH_PYTHON:-}"
+if [[ -z "$py" ]]; then
+  if [[ -x /usr/bin/python3 ]]; then py=/usr/bin/python3; else py=python3; fi
+fi
+
+# WebKit clocks its frames with a timer (60 Hz) instead of the frame change of a DRM
+# output. Otherwise WebKit remembers at start the output that Gamescope is currently using; if
+# Gamescope then switches the TV over (HDR on, output briefly gone and back), it no longer delivers a
+# clock, WebKit sleeps 500 ms per frame as a substitute: Home ran at 2 fps (2026-10-14/15 on the
+# TV, measured with eu-stack: DisplayVBlankMonitorDRM::waitForVBlank in nanosleep). Gamescope
+# tunes the frames to the TV by itself anyway.
+export WEBKIT_FORCE_VBLANK_TIMER=1
+# Gamescope's Vulkan layer (WSI) is there for games, not for the UI. Apps that Home
+# starts do not get either: proc/manager.py takes the variables out of their environment.
+export DISABLE_GAMESCOPE_WSI=1
+
+# Graphics experiments without a new release: ~/.config/couch/home.env, one NAME=VALUE per line. Only names from
+# this list, nothing is executed. Applies from the next start of Home (the supervisor restarts it
+# after a crash without ending the session).
+if [[ -z "${COUCH_TEST_ROOT:-}" && -r "$HOME/.config/couch/home.env" ]]; then
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    name="${line%%=*}"; value="${line#*=}"
+    [[ "$line" == *=* ]] || continue
+    case "$name" in
+      GSK_RENDERER|GSK_DEBUG|GDK_DEBUG|GDK_DISABLE|GDK_GL_DISABLE|GDK_VULKAN_DISABLE|DISABLE_GAMESCOPE_WSI|ENABLE_GAMESCOPE_WSI \
+      |MESA_VK_WSI_PRESENT_MODE|vk_xwayland_wait_ready|vk_x11_strict_image_count|vk_x11_override_min_image_count \
+      |mesa_glthread|WEBKIT_SHOW_FPS|WEBKIT_FORCE_VBLANK_TIMER|WEBKIT_DISABLE_DMABUF_RENDERER|WEBKIT_DISABLE_COMPOSITING_MODE|WEBKIT_SKIA_ENABLE_CPU_RENDERING)
+        if [[ -z "$value" ]]; then unset "$name"; else export "$name=$value"; fi
+        echo "couch-home: Versuch aus home.env: $name=${value:-(entfernt)}" >&2 ;;
+    esac
+  done < "$HOME/.config/couch/home.env"
+fi
+
+# Only the own tree; PYTHONPATH from the session could push foreign modules in front of ours
+export PYTHONPATH="$here"
+unset PYTHONHOME PYTHONSTARTUP
+
+if [[ "${COUCH_LOG_STDERR:-}" != 1 ]]; then
+  mkdir -p "$state" 2>/dev/null
+  log="$state/home.log"
+  size=$(stat -c %s "$log" 2>/dev/null || echo 0)
+  if (( size > 1048576 )); then
+    mv -f "$log.2" "$log.3" 2>/dev/null
+    mv -f "$log.1" "$log.2" 2>/dev/null
+    mv -f "$log" "$log.1" 2>/dev/null
+  fi
+  # If the state folder is not writable (disk full), Home starts anyway
+  if { : >>"$log"; } 2>/dev/null; then
+    export COUCH_LOG_FILE="$log"
+    exec "$py" -m couch "$@" >>"$log" 2>&1
+  fi
+fi
+exec "$py" -m couch "$@"

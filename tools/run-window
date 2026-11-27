@@ -1,0 +1,7 @@
+#!/usr/bin/bash
+# Opens this tree as a window on the desktop (nested Gamescope), with the real settings and the real pad: for trying the
+# console without ending the desktop session. Nothing is installed. Close the window to end it.
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+root="$(dirname "$here")"
+unset COUCH_TEST_ROOT COUCH_TEST COUCH_AURELIA_CMD COUCH_LOG_STDERR
+exec "$root/tools/gamescope/gamescope" --backend=sdl -W 1280 -H 720 --xwayland-count 2 -e --fade-out-duration 250 -- env GDK_BACKEND=x11 "$root/app/couch-home"
