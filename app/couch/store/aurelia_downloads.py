@@ -57,6 +57,53 @@ def _last_json(text: str) -> dict:
         return {}
 
 
+DLC_OFF_KEY = "games.dlc_off"          # {"<app id>": [DLC app ids the person turned off]}, kept even while the game is not installed
+
+
+def dlc_off(config: Any, appid: int) -> set:
+    """The DLC (app ids) the person turned off for a game."""
+    try:
+        raw = (config.get(DLC_OFF_KEY, {}) or {}).get(str(appid)) or []
+        return {int(i) for i in raw}
+    except (AttributeError, TypeError, ValueError):
+        return set()
+
+
+_DLC_FLAGS: dict = {}
+
+
+def _takes_dlc_flags(exe: str, run=subprocess.run) -> bool:
+    """Does this Aurelia know `install --dlc/--no-dlc`? An older one doesn't (and would refuse the command). Asked once per file version."""
+    try:
+        key = (exe, os.stat(exe).st_mtime_ns)
+    except OSError:
+        return False
+    if key not in _DLC_FLAGS:
+        try:
+            done = run([exe, "install", "--help"], stdin=subprocess.DEVNULL, env=aurelia_env(), capture_output=True, text=True, timeout=30)
+            _DLC_FLAGS[key] = "--no-dlc" in (done.stdout or "")
+        except (OSError, subprocess.SubprocessError):
+            return False
+    return _DLC_FLAGS[key]
+
+
+def dlc_args(exe: str, appid: int, off: set, run=subprocess.run) -> list:
+    """What `aurelia install` takes along: the DLC the account owns minus the ones turned off (`--dlc a,b`), or `--no-dlc` for the base
+    game alone. When the list can't be had, the base game alone: a DLC can be added later, 20 depots nobody asked for cannot be un-downloaded.
+    An Aurelia without those flags gets none (it installs what it always did)."""
+    if not _takes_dlc_flags(exe, run):
+        return []
+    try:
+        done = run([exe, "--json", "dlc", str(appid)], stdin=subprocess.DEVNULL, env=aurelia_env(), capture_output=True, text=True,
+                   timeout=120)
+        items = _last_json(done.stdout).get("dlc")
+        owned = [int(d["app_id"]) for d in items if isinstance(d, dict) and d.get("owned")] if isinstance(items, list) else []
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        owned = []
+    on = [i for i in owned if i not in off]
+    return ["--dlc", ",".join(str(i) for i in on)] if on else ["--no-dlc"]
+
+
 _LIST_CACHE: dict = {"at": 0.0, "games": []}
 LIST_TTL_S = 60.0
 
@@ -310,8 +357,10 @@ class AureliaDownloads:
         argv = [exe, "--json", op, str(appid)]
         if op == "install" and job.get("resume"):
             argv = [exe, "--json", "install", "resume", str(appid)]
-        elif op == "install" and job.get("lib"):
-            argv += ["--library", job["lib"]]
+        elif op == "install":
+            if job.get("lib"):
+                argv += ["--library", job["lib"]]
+            argv += dlc_args(exe, appid, dlc_off(self.app.config, appid))      # only the DLC that are on come along
         elif op == "move":
             argv.append(job.get("dest") or "")
         with self.lock:

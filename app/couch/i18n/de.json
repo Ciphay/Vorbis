@@ -2709,6 +2709,7 @@
  "“%s” is being moved. You can follow the progress under Downloads.": "„%s“ wird verschoben. Den Fortschritt siehst du unter Downloads.",
  "“%s” is being uninstalled right now.": "Gerade wird „%s“ deinstalliert.",
  "“%s” is being updated in the background. You can follow the progress under Downloads.": "„%s“ wird im Hintergrund aktualisiert. Den Fortschritt siehst du unter Downloads.",
+ "“%s” is being downloaded. You can follow the progress under Downloads.": "„%s“ wird heruntergeladen. Den Fortschritt siehst du unter Downloads.",
  "“%s” is being verified. You can follow the progress under Downloads.": "„%s“ wird geprüft. Den Fortschritt siehst du unter Downloads.",
  "“%s” is closing.": "„%s“ wird gerade beendet.",
  "“%s” is extracted. Choose the executable and the game will appear in the Library.": "„%s“ ist entpackt. Wähle noch die Startdatei, dann steht das Spiel in der Bibliothek.",

@@ -12149,6 +12149,12 @@
   ]
  },
  {
+  "text": "“%s” is being downloaded. You can follow the progress under Downloads.",
+  "files": [
+   "app/couch/wiring_store.py"
+  ]
+ },
+ {
   "text": "“%s” is being installed in the background. You can see the progress under Downloads.",
   "files": [
    "app/couch/wiring_store.py"

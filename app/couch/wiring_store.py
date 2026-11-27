@@ -412,6 +412,36 @@ def extend(wiring: Any) -> None:
             out["error"] = (done.stderr.strip() or "código %d" % done.returncode)[:300]
         return out
 
+    def _set_dlc(appid: int, params: dict, running: bool) -> dict:
+        """A DLC on or off. The choice is kept for the game (also before it is installed: the download takes only the DLC that are on);
+        for an installed game Aurelia flips it in the game's appmanifest, and a DLC turned on that was never downloaded is queued."""
+        dlc_id = params.get("dlc")
+        if not isinstance(dlc_id, int):
+            return {"ok": False, "message": "This DLC does not exist."}
+        on = bool(params.get("enabled"))
+        info = install_info(appid)
+        if info is not None and running:
+            return {"ok": False, "message": "Close the game first."}
+        off = aurelia_downloads.dlc_off(app.config, appid)
+        (off.discard if on else off.add)(dlc_id)
+        table = dict(app.config.get(aurelia_downloads.DLC_OFF_KEY, {}) or {})
+        if off:
+            table[str(appid)] = sorted(off)
+        else:
+            table.pop(str(appid), None)
+        app.config.set(aurelia_downloads.DLC_OFF_KEY, table)
+        if info is None:
+            return {"ok": True, "message": ""}
+        r = _aurelia_json(["enable" if on else "disable", str(dlc_id)])
+        if r.get("error"):
+            return {"ok": False, "message": str(r["error"])}
+        if on:
+            item = next((d for d in (_aurelia_json(["dlc", str(appid)]).get("dlc") or []) if isinstance(d, dict) and d.get("app_id") == dlc_id), None)
+            if item is not None and item.get("owned") and not item.get("installed") and int(item.get("size_bytes") or 0) > 0:
+                downloads.add(dlc_id, str(item.get("name") or "DLC %d" % dlc_id), info["lib"], "")
+                return {"ok": True, "message": "“%s” is being downloaded. You can follow the progress under Downloads." % str(item.get("name") or "DLC")}
+        return {"ok": True, "message": ""}
+
     def steam_manage(params: dict) -> dict:
         """Management of an Aurelia game: info | branch | dlc | verify | move (branches, DLC, verify, move)."""
         appid = _appid(params)
@@ -419,11 +449,15 @@ def extend(wiring: Any) -> None:
         if appid is None or not via_aurelia_store():
             return {"ok": False, "message": "This game doesn't exist."}
         running = wiring.main.call(app.procs.by_entry, "steam:%d" % appid) is not None
+        if op == "dlc":
+            return _set_dlc(appid, params, running)
         if op == "info":
             branches = _aurelia_json(["branches", str(appid)]).get("branches")
             dlc = _aurelia_json(["dlc", str(appid)]).get("dlc")
+            off = aurelia_downloads.dlc_off(app.config, appid)
             out_dlc = [{"id": int(d["app_id"]), "name": str(d.get("name") or "DLC %s" % d["app_id"]),
-                        "enabled": not d.get("disabled")}
+                        "size": int(d.get("size_bytes") or 0),
+                        "enabled": not d.get("disabled") and int(d["app_id"]) not in off}
                        for d in (dlc if isinstance(dlc, list) else []) if isinstance(d, dict) and d.get("owned")]
             libs = steam_install.libraries(ctx)
             mine = install_info(appid) or {}
@@ -444,12 +478,6 @@ def extend(wiring: Any) -> None:
             if r.get("error"):
                 return {"ok": False, "message": str(r["error"])}
             return {"ok": True, "message": "“%s” now uses the “%s” branch. Install the update under “Update”." % (name, branch)}
-        if op == "dlc":
-            dlc_id = params.get("dlc")
-            if not isinstance(dlc_id, int):
-                return {"ok": False, "message": "This DLC does not exist."}
-            r = _aurelia_json(["enable" if params.get("enabled") else "disable", str(dlc_id)])
-            return {"ok": False, "message": str(r["error"])} if r.get("error") else {"ok": True, "message": ""}
         if op == "verify":
             downloads.add(appid, name, info["lib"], "", op="verify")
             return {"ok": True, "message": "“%s” is being verified. You can follow the progress under Downloads." % name}

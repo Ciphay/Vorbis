@@ -186,6 +186,14 @@ function switchRow(id, label, value, globalOn, hint) {
     options: [{ value: "auto", label: S.optAuto }, { value: "off", label: S.off }] };
 }
 
+// Size of a DLC: 228 B, 11.8 MB, 11.8 GB (binary units like the rest of the storage figures)
+function sizeText(bytes) {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let n = bytes, i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }
+  return n.toLocaleString(undefined, { maximumFractionDigits: i < 2 ? 0 : 1 }) + " " + units[i];
+}
+
 function buildRows(entry, detail, extra) {
   const o = entry.options || {};
   const g = detail.globals || {};
@@ -289,7 +297,7 @@ function buildRows(entry, detail, extra) {
     }
     rows.push({ id: "mg_verify", type: "action", label: S.gsVerify, value: "", hint: S.gsVerifyHint, section: sec });
     for (const d of m.dlc) {
-      rows.push({ id: "mg_dlc:" + d.id, type: "select", label: d.name, value: d.enabled ? "on" : "off", hint: S.gsDlcHint, section: S.gsSectionDlc,
+      rows.push({ id: "mg_dlc:" + d.id, type: "select", label: d.size > 0 ? d.name + " · " + sizeText(d.size) : d.name, value: d.enabled ? "on" : "off", hint: S.gsDlcHint, section: S.gsSectionDlc,
         options: [{ value: "on", label: S.on }, { value: "off", label: S.off }] });
     }
   }

@@ -22,4 +22,6 @@ Erste Fassung von Vorbis OS: ein Konsolen-Startbildschirm für den Spielmodus vo
 - **Aktualisierung über GitHub:** Die Konsole sucht die neueste Version in `Ciphay/Vorbis` (Pakete `Vorbis-X.Y.tar.gz` mit `.sha256`).
 - **Abhängigkeiten installieren:** `install.sh` bietet an, fehlende Systempakete mit pacman, dnf oder apt (über `sudo`) zu installieren;
   `--install-deps` ohne Nachfrage, `--no-deps` überspringt es. Bazzite und SteamOS werden nie angefasst.
+- **DLC beim Herunterladen:** Ein Spiel lädt nur die DLC, die dir gehören und eingeschaltet sind (Spieleinstellungen › DLC; auch vor der
+  Installation einstellbar). Die Liste zeigt Namen und Größe; fehlt der Name im Store, kommt er aus den Daten des DLC selbst.
 - **Eingabe aus der Szene:** Wer das Pad liest (Home, Overlay, App, Maus), wird aus Szene und Overlay berechnet.
