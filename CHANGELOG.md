@@ -25,6 +25,8 @@ Umbau der Oberfläche näher an eine Konsole (Konzept in docs/vorbis-1.0/).
 - **Meldungen über der Home-Ebene:** Die eigene Meldungsebene wurde bei verstecktem Overlay nicht gezeichnet; behoben.
 - **Aktualisierung über GitHub:** Die Konsole sucht die neueste Version in `Ciphay/Vorbis` (Pakete `Vorbis-X.Y.tar.gz` mit `.sha256`). Die
   Spendenhinweise der Vorlage sind aus den READMEs entfernt.
+- **Aurelia installieren:** Fehlt Aurelia, zeigt Einstellungen › Module „Aurelia installieren“ statt „Aktualisieren“ und lädt die neueste
+  Version nach `~/.local/bin`.
 - **Eingabe aus der Szene:** Wer das Pad liest (Home, Overlay, App, Maus), wird aus Szene und Overlay berechnet.
 
 ## 0.5.1 (2026-10-30)

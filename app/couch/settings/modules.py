@@ -80,8 +80,8 @@ class ModulesArea:
             upd.check(force=False)              # opening a page asks GitHub, at most every few hours
         s = upd.status()
         phase = s["phase"]
-        if not s["installed"]:
-            value, hint = "Not installed", "Aurelia wasn't found on this computer."
+        if not s["installed"] and phase not in ("checking", "downloading", "installing", "installed", "failed"):
+            value, hint = "Not installed", "Aurelia wasn't found on this computer. Install it here."
         elif phase == "checking":
             value, hint = "Searching…", HINT
         elif phase == "downloading":
@@ -110,15 +110,19 @@ class ModulesArea:
         release = s.get("release") or {}
         rows = [R.info("modules.aurelia", "Aurelia", value, note=s["tag"], hint=hint)]
         busy = upd.busy()
-        rows.append(R.action("modules.aurelia.check", "Check for updates", enabled=bool(s["installed"]) and not busy,
+        rows.append(R.action("modules.aurelia.check", "Check for updates", enabled=not busy,
                              value="Searching…" if phase == "checking" else ""))
-        if phase in ("available", "failed") and release and s["installed"]:
+        if phase in ("available", "failed") and release:
             running = upd.games_running()
+            fresh = not s["installed"]
             rows.append(R.confirm_action(
-                "modules.aurelia.update", "Update Aurelia", title="Update Aurelia?",
-                text="Downloads %s (%d MB), replaces the Aurelia program and restarts its service. "
-                     "The previous program is kept in case something goes wrong." % (release.get("tag", ""), _mb(release.get("size"))),
-                ok="Update", enabled=not busy and not running,
+                "modules.aurelia.update", "Install Aurelia" if fresh else "Update Aurelia",
+                title="Install Aurelia?" if fresh else "Update Aurelia?",
+                text=("Downloads %s (%d MB), puts the Aurelia program in ~/.local/bin and starts its service."
+                      if fresh else
+                      "Downloads %s (%d MB), replaces the Aurelia program and restarts its service. "
+                      "The previous program is kept in case something goes wrong.") % (release.get("tag", ""), _mb(release.get("size"))),
+                ok="Install" if fresh else "Update", enabled=not busy and not running,
                 note="Close the running game first" if running else ""))
         return rows
 

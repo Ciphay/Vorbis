@@ -109,8 +109,9 @@ def newest_asset(releases: Any) -> dict | None:
 class AureliaUpdate:
     def __init__(self, exe: Callable[[], str], games_running: Callable[[], bool], state_file: str,
                  open_url: Callable[[str], Any] = _open, run: Callable = subprocess.run,
-                 clock: Callable[[], float] = time.time):
+                 clock: Callable[[], float] = time.time, target: str = ""):
         self._exe, self._games, self._file = exe, games_running, state_file
+        self._target = target or os.path.join(os.path.expanduser("~"), ".local", "bin", "aurelia")   # where a first install goes
         self._open, self._run, self._clock = open_url, run, clock
         self._lock = threading.Lock()
         self._listeners: list[Callable[[], None]] = []
@@ -187,9 +188,6 @@ class AureliaUpdate:
 
     def _check(self) -> None:
         exe = self._exe()
-        if not exe:
-            self._set("failed", MSG_NO_AURELIA)
-            return
         try:
             with self._open(API_URL) as resp:
                 releases = json.loads(resp.read(1 << 22).decode("utf-8", "replace"))
@@ -197,7 +195,7 @@ class AureliaUpdate:
             if asset is None:
                 self._set("failed", MSG_NO_RELEASE)
                 return
-            here = file_sha256(os.path.realpath(exe))
+            here = file_sha256(os.path.realpath(exe)) if exe else ""
         except (OSError, ValueError, urllib.error.URLError):
             _log.info("Aurelia update check failed", exc_info=True)
             self._set("failed", "Couldn't reach GitHub. Check the connection and try again.")
@@ -212,9 +210,7 @@ class AureliaUpdate:
     # ------------------------------------------------------------ install
     def install(self) -> str | None:
         """Start the update in a thread. Returns None, or the sentence why it can't start."""
-        exe = self._exe()
-        if not exe:
-            return MSG_NO_AURELIA
+        exe = self._exe() or self._target               # nothing installed: the first install goes to the default place
         with self._lock:
             release = self._state.get("release")
             if self.busy() or (self._thread is not None and self._thread.is_alive()):
@@ -223,7 +219,10 @@ class AureliaUpdate:
                 return MSG_NO_RELEASE
         if self.games_running():
             return MSG_GAME
-        if not os.access(os.path.dirname(os.path.realpath(exe)), os.W_OK):
+        folder = os.path.dirname(os.path.realpath(exe))
+        while folder and not os.path.isdir(folder) and os.path.dirname(folder) != folder:
+            folder = os.path.dirname(folder)
+        if not os.access(folder, os.W_OK):
             return MSG_NOT_WRITABLE
         self._set("downloading", percent=0)
         self._thread = threading.Thread(target=self._install, args=(exe, dict(release)), name="aurelia-update-install", daemon=True)
@@ -258,6 +257,7 @@ class AureliaUpdate:
         tmp = "%s.new.%d" % (real, os.getpid())
         previous = real + ".previous"
         try:
+            os.makedirs(os.path.dirname(real), exist_ok=True)
             self._download(release, tmp)
             if file_sha256(tmp) != release["sha256"]:
                 self._fail(tmp, MSG_BAD_FILE)
@@ -285,6 +285,8 @@ class AureliaUpdate:
                 if previous and os.path.exists(previous):
                     os.replace(previous, real)
                     self._restart_daemon()
+                elif not previous:                  # a first install that doesn't answer: leave nothing half there
+                    os.remove(real)
                 self._set("failed", MSG_RESTORED)
                 return
         except (OSError, ValueError, urllib.error.URLError) as e:
