@@ -24,4 +24,6 @@ Erste Fassung von Vorbis OS: ein Konsolen-Startbildschirm für den Spielmodus vo
   `--install-deps` ohne Nachfrage, `--no-deps` überspringt es. Bazzite und SteamOS werden nie angefasst.
 - **DLC beim Herunterladen:** Ein Spiel lädt nur die DLC, die dir gehören und eingeschaltet sind (Spieleinstellungen › DLC; auch vor der
   Installation einstellbar). Die Liste zeigt Namen und Größe; fehlt der Name im Store, kommt er aus den Daten des DLC selbst.
+- **Downloads wie bei Steam:** Größe und Geschwindigkeit zeigen, was wirklich übers Netz geht (komprimiert), nicht die Größe auf der Platte.
+  Der Aurelia lädt die Sprache des Kontos (nicht nur Englisch) und setzt einen unterbrochenen Download fort, ohne alle Dateien erneut zu prüfen.
 - **Eingabe aus der Szene:** Wer das Pad liest (Home, Overlay, App, Maus), wird aus Szene und Overlay berechnet.

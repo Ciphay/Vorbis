@@ -369,7 +369,7 @@ class AureliaDownloads:
                 live["resume"] = False
                 live["verifying"] = False           # a new attempt counts from zero again
                 live.pop("_vdone", None)
-                live["_prior"] = int(live.get("dl_done") or 0)     # what was downloaded before this attempt: the size of the check
+                live["_prior"] = int(live.get("_raw_done") or live.get("dl_done") or 0)     # what was downloaded before this attempt: the size of the check
                 live["_reused"] = live["_fetched"] = 0
         _log.info("Store: aurelia %s %d (%s)", op, appid, job.get("dest") or job.get("lib"))
         try:
@@ -540,8 +540,16 @@ class AureliaDownloads:
                     live["percent"] = 100
                 elif prior > 0 and reused <= prior:
                     live["percent"] = min(99, int(reused * 100 / prior))
-            live["dl_done"] = int(ev.get("bytes_downloaded") or 0)
-            live["dl_total"] = int(ev.get("total_bytes") or 0)
+            live["_raw_done"] = done               # the disk-size figure the verification above compares with
+            # What is shown is the download: what the network carries (compressed), like the Steam client. An Aurelia that does not count it
+            # sends the size on disk, which is then all there is.
+            net_total = int(ev.get("download_total_bytes") or 0)
+            if net_total > 0:
+                live["dl_done"] = min(int(ev.get("download_bytes") or 0), net_total)
+                live["dl_total"] = net_total
+            else:
+                live["dl_done"] = done
+                live["dl_total"] = int(ev.get("total_bytes") or 0)
             live["speed"] = int(ev.get("speed_bps") or 0)
             live["eta"] = int(ev.get("eta_seconds") or 0)
             self._save_soon()
