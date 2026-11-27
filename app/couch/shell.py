@@ -583,7 +583,8 @@ class Shell:
             mode = HIDDEN
         if self.focus.overlay_mode != mode:
             self.focus.overlay(mode)
-        toast_on = self.sched.now() < self._toast_until
+        # Gamescope draws one overlay window only: with the overlay on screen the notifications are drawn by its own page (web/js/main.js)
+        toast_on = self.sched.now() < self._toast_until and mode == HIDDEN
         if toast_on != self._toast_shown:
             self._toast_shown = toast_on
             self.focus.toast_visible(toast_on)          # notifications and hints are a layer of their own, not part of the overlay
