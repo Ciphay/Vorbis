@@ -23,8 +23,11 @@ Vorbis OS is an independent project and is not affiliated with Sony Interactive 
 
 In the unpacked folder, `app/couch-home --check` checks (without changing anything) that everything is there:
 Python 3.10 or newer, GTK 4, WebKitGTK 6.0, Soup 3, PyGObject, Pillow, python-evdev, python-xlib, pyudev, vdf, PyYAML,
-gamescope and bubblewrap. For missing parts it names your system's package names; you install them yourself. The
-installer never calls sudo, pkexec, steamos-readonly, pacman, rpm-ostree or ujust and never asks for a password.
+gamescope and bubblewrap. For missing parts, `install.sh` offers to install them with your package manager (pacman, dnf or apt through
+`sudo`; sudo asks for your password, the script never sees it). Run `bash install.sh --install-deps` to do it without the
+question, or `--no-deps` to skip it. Immutable systems (Bazzite, SteamOS) are never changed: it only names what is missing.
+Apart from that step, the installer works only in your home folder and never calls sudo, pkexec, steamos-readonly,
+rpm-ostree or ujust.
 
 ## Installing
 
@@ -41,7 +44,7 @@ itself in:
 - on SteamOS through the drop-in `~/.config/systemd/user/steam-launcher.service.d/50-vorbis-launcher.conf`.
 
 Options: `--yes` (no questions; hooks in only with `--hook`), `--hook`, `--no-hook`, `--dry-run` (only show what
-would happen), `--status`, `--rollback`, `--no-network` (the installer downloads nothing anyway).
+would happen), `--status`, `--rollback`, `--no-network` (the installer downloads nothing anyway), `--install-deps`, `--no-deps`.
 
 ## First start
 

@@ -24,9 +24,11 @@ Valve.
 
 Im entpackten Ordner prüft `app/couch-home --check` (ohne etwas zu ändern), ob alles da ist: Python ab 3.10,
 GTK 4, WebKitGTK 6.0, Soup 3, PyGObject, Pillow, python-evdev, python-xlib, pyudev, vdf, PyYAML, gamescope und
-bubblewrap. Für fehlende Teile nennt es die Paketnamen deines Systems; installieren musst du sie selbst. Der
-Installer ruft nie sudo, pkexec, steamos-readonly, pacman, rpm-ostree oder ujust auf und fragt nie nach einem
-Kennwort.
+bubblewrap. Für fehlende Teile bietet `install.sh` an, sie mit deiner Paketverwaltung zu installieren (pacman, dnf oder apt über
+`sudo`; sudo fragt selbst nach deinem Kennwort, das Skript sieht es nie). `bash install.sh --install-deps` macht es ohne
+Nachfrage, `--no-deps` überspringt den Schritt. Unveränderliche Systeme (Bazzite, SteamOS) werden nie angefasst: es nennt nur,
+was fehlt. Außerhalb dieses Schritts arbeitet der Installer nur in deinem Heimordner und ruft nie sudo, pkexec,
+steamos-readonly, rpm-ostree oder ujust auf.
 
 ## Installieren
 
@@ -43,7 +45,7 @@ Launcher verwenden?“ Nur mit Ja hängt er sich ein:
 - auf SteamOS über die Ergänzungsdatei `~/.config/systemd/user/steam-launcher.service.d/50-vorbis-launcher.conf`.
 
 Schalter: `--yes` (keine Fragen; eingehängt wird dann nur mit `--hook`), `--hook`, `--no-hook`, `--dry-run` (nur
-zeigen, was geschähe), `--status`, `--rollback`, `--no-network` (der Installer lädt ohnehin nichts).
+zeigen, was geschähe), `--status`, `--rollback`, `--no-network` (der Installer lädt ohnehin nichts), `--install-deps`, `--no-deps`.
 
 ## Erster Start
 

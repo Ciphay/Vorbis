@@ -23,8 +23,10 @@ O Vorbis OS é um projeto independente e não tem ligação com a Sony Interacti
 
 Na pasta extraída, `app/couch-home --check` verifica (sem alterar nada) se tudo está presente: Python 3.10 ou mais novo,
 GTK 4, WebKitGTK 6.0, Soup 3, PyGObject, Pillow, python-evdev, python-xlib, pyudev, vdf, PyYAML, gamescope e
-bubblewrap. Para as partes que faltam, ele informa os nomes dos pacotes do seu sistema; você mesmo os instala. O
-instalador nunca chama sudo, pkexec, steamos-readonly, pacman, rpm-ostree nem ujust e nunca pede uma senha.
+bubblewrap. Para as partes que faltam, o `install.sh` se oferece para instalá-las com o gerenciador de pacotes (pacman, dnf ou apt
+via `sudo`; o sudo pede a sua senha, o script nunca a vê). `bash install.sh --install-deps` faz isso sem perguntar e
+`--no-deps` pula a etapa. Sistemas imutáveis (Bazzite, SteamOS) nunca são alterados: ele só diz o que falta. Fora essa
+etapa, o instalador trabalha só na sua pasta pessoal e nunca chama sudo, pkexec, steamos-readonly, rpm-ostree nem ujust.
 
 ## Instalação
 
@@ -41,7 +43,7 @@ jogo iniciar?” Só com um sim ele se liga:
 - no SteamOS, pelo arquivo complementar `~/.config/systemd/user/steam-launcher.service.d/50-vorbis-launcher.conf`.
 
 Opções: `--yes` (sem perguntas; só liga com `--hook`), `--hook`, `--no-hook`, `--dry-run` (só mostra o que
-aconteceria), `--status`, `--rollback`, `--no-network` (o instalador não baixa nada de qualquer forma).
+aconteceria), `--status`, `--rollback`, `--no-network` (o instalador não baixa nada de qualquer forma), `--install-deps`, `--no-deps`.
 
 ## Primeira inicialização
 

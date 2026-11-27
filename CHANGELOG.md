@@ -20,4 +20,6 @@ Erste Fassung von Vorbis OS: ein Konsolen-Startbildschirm für den Spielmodus vo
 - **Aurelia:** Beim Start prüft die Konsole, ob Aurelia da ist und antwortet; sonst kommt eine Meldung. Unter Einstellungen › Module
   zeigt die Seite „Aurelia installieren“, wenn es fehlt (Ziel: `~/.local/bin`), sonst „Aktualisieren“.
 - **Aktualisierung über GitHub:** Die Konsole sucht die neueste Version in `Ciphay/Vorbis` (Pakete `Vorbis-X.Y.tar.gz` mit `.sha256`).
+- **Abhängigkeiten installieren:** `install.sh` bietet an, fehlende Systempakete mit pacman, dnf oder apt (über `sudo`) zu installieren;
+  `--install-deps` ohne Nachfrage, `--no-deps` überspringt es. Bazzite und SteamOS werden nie angefasst.
 - **Eingabe aus der Szene:** Wer das Pad liest (Home, Overlay, App, Maus), wird aus Szene und Overlay berechnet.
