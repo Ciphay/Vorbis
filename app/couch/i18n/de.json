@@ -2857,5 +2857,11 @@
  "It was found at %s but doesn't start. Steam games won't work until it is fixed or installed again.": "Aurelia wurde unter %s gefunden, startet aber nicht. Steam-Spiele funktionieren erst wieder, wenn es repariert oder neu installiert ist.",
  "Aurelia is ready": "Aurelia ist bereit",
  "Your Steam games are loading.": "Deine Steam-Spiele werden geladen.",
- "Aurelia isn't installed, and Steam games need it. See Settings > Modules.": "Aurelia ist nicht installiert, und Steam-Spiele brauchen es. Siehe Einstellungen > Module."
+ "Aurelia isn't installed, and Steam games need it. See Settings > Modules.": "Aurelia ist nicht installiert, und Steam-Spiele brauchen es. Siehe Einstellungen > Module.",
+ "An installation is already running.": "Es läuft bereits eine Installation.",
+ "The disk can't be used this way.": "Der Datenträger lässt sich so nicht nutzen.",
+ "Erasing the disk needs the confirmation.": "Zum Löschen des Datenträgers fehlt die Bestätigung.",
+ "The account is not valid.": "Das Konto ist nicht gültig.",
+ "Simulated: the machine would restart now.": "Simuliert: der Computer würde jetzt neu starten.",
+ "The installation engine (archinstall) is not connected yet.": "Die Installations-Engine (archinstall) ist noch nicht angeschlossen."
 }

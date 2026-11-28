@@ -16,5 +16,5 @@ export async function registerSystemScreens(router, report) {
   } catch (e) {
     report("Bildschirme des Installers: " + (e && e.stack || e));
   }
-  await loadModules(router, ["./setup.js", "./stats.js", "./backup.js", "./cleanup.js", "./gallery.js", "./storage-games.js", "./steam-profile.js"], report);
+  await loadModules(router, ["./setup.js", "./osinstall.js", "./stats.js", "./backup.js", "./cleanup.js", "./gallery.js", "./storage-games.js", "./steam-profile.js"], report);
 }

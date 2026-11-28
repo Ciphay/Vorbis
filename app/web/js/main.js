@@ -102,7 +102,10 @@ async function startHome() {
   router.go("home");
   // E105: setup assistant on first start (sys.state.setup.due); the start animation lies
   // on top, the assistant is visible as soon as it fades out
-  if (store.state.setup && store.state.setup.due && router.known("setup-welcome")) router.go("setup-welcome", { auto: true });
+  // The system installer (ISO live session): its screens instead of the Home flows
+  const installer = !!(store.state.osinstall && store.state.osinstall.active && router.known("osi-language"));
+  if (installer) router.replace("osi-language", {});
+  else if (store.state.setup && store.state.setup.due && router.known("setup-welcome")) router.go("setup-welcome", { auto: true });
 
   // Start of an app: loading screen and error dialog (screens/loading.js)
   const launch = loading.setupLaunchFlow();

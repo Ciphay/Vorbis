@@ -120,6 +120,8 @@ class AureliaWatch:
 
 
 def extend(wiring: Any) -> None:
+    if os.environ.get("COUCH_MODE") == "osinstall":
+        return                                  # the system installer has no Steam games to open: no warning about Aurelia
     part = AureliaWatch(wiring)
     wiring.aurelia_watch = part
     rpc = wiring.app.rpc

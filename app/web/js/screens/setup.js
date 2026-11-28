@@ -274,7 +274,7 @@ async function askLeave(flow, alive) {
   if (yes && alive()) leaveFlow(flow);
 }
 // Settings › Network (Wi-Fi), with the sections on the left as in the settings
-async function openNetwork(id) {
+export async function openNetwork(id) {
   let categories = [];
   try { categories = ((await call("settings.categories")) || {}).categories || []; } catch (e) { categories = []; }
   router.go("settings-page", {
@@ -287,13 +287,13 @@ const failDialog = (result) => dialog({ title: S.setupFailedTitle, text: (result
 // ---------------------------------------------------------------- Skeleton of a step
 // Header (path, step indicator, title, subline, intro), list (components/rows.js) and right
 // column side by side, button row bottom right, footer to the left of it. onCircle: circle.
-function stepScreen({ step, title, sub = "", lead = "", more = "", handlers = {}, side = null, emptyText = "" }) {
+export function stepScreen({ step, title, sub = "", lead = "", more = "", handlers = {}, side = null, emptyText = "", total = TOTAL, crumbText = S.setupCrumb, name = S.setupName }) {
   const screen = createListScreen({ title, sub: lead, hints: HINTS, cls: "setup" + (side ? ".setup-with-side" : ""), handlers: { emptyText, ...handlers } });
   const { el, list } = screen;
   const titleEl = el.querySelector(".flow-title");
   const box = el.querySelector(".flow-list");
-  const crumb = h("div.setup-crumb", { text: step >= 1 && step <= TOTAL ? fmt(S.setupCrumb, { n: step, total: TOTAL }) : S.setupName });
-  const dots = h("div.setup-steps", Array.from({ length: TOTAL }, (_, i) => h("i" + (i + 1 < step ? ".is-done" : i + 1 === step ? ".is-now" : ""))));
+  const crumb = h("div.setup-crumb", { text: step >= 1 && step <= total ? fmt(crumbText, { n: step, total }) : name });
+  const dots = h("div.setup-steps", Array.from({ length: total }, (_, i) => h("i" + (i + 1 < step ? ".is-done" : i + 1 === step ? ".is-now" : ""))));
   el.prepend(crumb, dots);
   if (sub) titleEl.after(h("div.setup-subline", { text: sub }));
   const body = h("div.setup-body");
@@ -354,7 +354,7 @@ function stepScreen({ step, title, sub = "", lead = "", more = "", handlers = {}
 }
 
 // Result of a screen: router form, with a "still on top?" check for late replies
-function screenOf(s, extra = {}) {
+export function screenOf(s, extra = {}) {
   const inst = {
     el: s.el,
     onPad: (button, ev) => s.onPad(button, ev),
@@ -364,7 +364,7 @@ function screenOf(s, extra = {}) {
   };
   return inst;
 }
-const isTop = (inst) => !!(router.top && router.top.inst === inst && inst.alive);
+export const isTop = (inst) => !!(router.top && router.top.inst === inst && inst.alive);
 
 // ---------------------------------------------------------------- S1 Welcome
 function createWelcome(params = {}) {

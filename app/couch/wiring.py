@@ -60,7 +60,8 @@ SLOW_STEP_MS = 50.0             # from here the duration of a block appears as a
 # "overlay": overlay requests from the Aurelia games (on-screen keyboard, later pages and purchases); needs Shell and notify
 PARTS = ("library", "art", "launch", "settings", "install", "files", "saves", "store", "proton",
          "home", "setup", "backup", "sleeptimer", "stats", "cleanup", "selfupdate", "gallery", "wishlist", "gameinfo",
-         "trophies", "widgets", "videos", "apps", "discord", "friends", "diskgames", "tv", "accounts", "bridge", "overlay", "aurelia")
+         "trophies", "widgets", "videos", "apps", "discord", "friends", "diskgames", "tv", "accounts", "bridge", "overlay", "aurelia",
+         "osinstall")
 
 UNAVAILABLE = "That's not available right now."
 # RPC methods per block of Wiring.run(): if it fails, they answer with UNAVAILABLE

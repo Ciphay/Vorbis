@@ -1,0 +1,15 @@
+#!/usr/bin/bash
+# Opens the system installer of Vorbis OS as a window on the desktop (nested Gamescope), on a SIMULATED machine: three disks, an AMD
+# card, a run that only waits. Nothing is written to any disk; the settings go to a throw-away folder. Close the window to end it.
+#   tools/run-installer [--bios]       --bios: pretend the machine started in legacy BIOS mode
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+root="$(dirname "$here")"
+unset COUCH_TEST_ROOT COUCH_TEST COUCH_AURELIA_CMD COUCH_LOG_STDERR
+sandbox="${TMPDIR:-/tmp}/vorbis-installer-test"
+rm -rf "$sandbox"
+mkdir -p "$sandbox/home"
+export HOME="$sandbox/home"
+export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
+export COUCH_MODE=osinstall COUCH_OSINSTALL_FAKE=1 COUCH_WINDOWED=1
+[[ "${1:-}" == "--bios" ]] && export COUCH_OSINSTALL_BOOT=bios
+exec "$root/tools/gamescope/gamescope" --backend=sdl -W 1280 -H 720 --xwayland-count 2 -e --fade-out-duration 250 -- env GDK_BACKEND=x11 "$root/app/couch-home"

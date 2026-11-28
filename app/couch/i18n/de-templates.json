@@ -620,6 +620,12 @@
   ]
  },
  {
+  "text": "An installation is already running.",
+  "files": [
+   "app/couch/wiring_osinstall.py"
+  ]
+ },
+ {
   "text": "An operation is already running.",
   "files": [
    "app/couch/power.py",
@@ -2189,6 +2195,12 @@
   ]
  },
  {
+  "text": "Deutsch",
+  "files": [
+   "app/couch/wiring_osinstall.py"
+  ]
+ },
+ {
   "text": "Development",
   "files": [
    "app/couch/library/flatpaks.py"
@@ -2656,6 +2668,12 @@
   ]
  },
  {
+  "text": "English",
+  "files": [
+   "app/couch/wiring_osinstall.py"
+  ]
+ },
+ {
   "text": "English only",
   "files": [
    "app/couch/changelog.py"
@@ -2725,6 +2743,12 @@
   "text": "Epic games from the Store. Steam updates its games itself; there's no update check for GOG games yet. For itch.io games, the game's Store page shows a newer file.",
   "files": [
    "app/couch/settings/system.py"
+  ]
+ },
+ {
+  "text": "Erasing the disk needs the confirmation.",
+  "files": [
+   "app/couch/wiring_osinstall.py"
   ]
  },
  {
@@ -4163,6 +4187,12 @@
   "text": "It'll appear in the Library shortly.",
   "files": [
    "app/couch/wiring_install.py"
+  ]
+ },
+ {
+  "text": "Italiano",
+  "files": [
+   "app/couch/wiring_osinstall.py"
   ]
  },
  {
@@ -7424,6 +7454,12 @@
   ]
  },
  {
+  "text": "Simulated: the machine would restart now.",
+  "files": [
+   "app/couch/wiring_osinstall.py"
+  ]
+ },
+ {
   "text": "Simulation",
   "files": [
    "app/couch/store/steam.py"
@@ -8418,6 +8454,12 @@
   ]
  },
  {
+  "text": "The account is not valid.",
+  "files": [
+   "app/couch/wiring_osinstall.py"
+  ]
+ },
+ {
   "text": "The app couldn't be shown again.",
   "files": [
    "app/couch/settings/apps.py"
@@ -8687,6 +8729,12 @@
   "text": "The device will be disconnected and forgotten. To pair it again, you'll need a second controller or a USB cable.",
   "files": [
    "app/couch/settings/accessories.py"
+  ]
+ },
+ {
+  "text": "The disk can't be used this way.",
+  "files": [
+   "app/couch/wiring_osinstall.py"
   ]
  },
  {
@@ -11409,6 +11457,12 @@
   "text": "Wikipedia",
   "files": [
    "app/couch/browser/prefs.py"
+  ]
+ },
+ {
+  "text": "Windows",
+  "files": [
+   "app/couch/osinstall/fake.py"
   ]
  },
  {

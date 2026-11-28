@@ -29,4 +29,7 @@ Erste Fassung von Vorbis OS: ein Konsolen-Startbildschirm für den Spielmodus vo
 - **Ton von außen bleibt in Ruhe:** In einem Fenster auf dem Desktop (`tools/run-window`) schaltet die Konsole nur noch Apps stumm, die sie
   selbst gestartet hat, nicht den Browser oder Player des Desktops. In der Spielmodus-Sitzung gilt die Regel wie bisher.
 - **Wechsel zum Desktop in Vorbis OS:** Gibt es `vorbis-session-select` (die Distribution), nutzt „Zum Desktop wechseln“ es zuerst.
+- **Installer für Vorbis OS:** Neue Bildschirme (`osi-*`) und ein Teil `wiring_osinstall` für den Systeminstaller der Distribution: Sprache, Netzwerk,
+  Datenträger (auch neben Windows), btrfs oder ext4, Konto, Zusammenfassung, Fortschritt. Er startet nur im Installer-Modus (`COUCH_MODE=osinstall`);
+  `tools/run-installer` zeigt ihn auf einem simulierten Rechner. Die Anbindung an archinstall fehlt noch.
 - **Eingabe aus der Szene:** Wer das Pad liest (Home, Overlay, App, Maus), wird aus Szene und Overlay berechnet.
