@@ -1,0 +1,59 @@
+"""The installer's services without Gamescope (couch/standalone.py): where a window may open, and what the stand-ins answer."""
+import os
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
+
+from couch import HOME_APPID, standalone  # noqa: E402
+from couch.launch.spec import LaunchError  # noqa: E402
+
+
+class DisplayAllowedTests(unittest.TestCase):
+    def test_not_on_a_desktop(self):
+        with mock.patch.dict(os.environ, {}, clear=True), mock.patch("os.path.isdir", return_value=False):
+            self.assertFalse(standalone.display_allowed())
+
+    def test_in_the_live_system(self):
+        with mock.patch.dict(os.environ, {}, clear=True), mock.patch("os.path.isdir", return_value=True):
+            self.assertTrue(standalone.display_allowed())
+
+    def test_on_a_simulated_machine(self):
+        with mock.patch.dict(os.environ, {"COUCH_OSINSTALL_FAKE": "1"}, clear=True), mock.patch("os.path.isdir", return_value=False):
+            self.assertTrue(standalone.display_allowed())
+
+    def test_installer_mode_is_only_osinstall(self):
+        with mock.patch.dict(os.environ, {"COUCH_MODE": "osinstall"}, clear=True):
+            self.assertTrue(standalone.installer_mode())
+        with mock.patch.dict(os.environ, {"COUCH_MODE": "steamos"}, clear=True):
+            self.assertFalse(standalone.installer_mode())
+
+
+class StandInTests(unittest.TestCase):
+    def test_display_without_x_answers_like_a_display_without_gamescope(self):
+        with mock.patch.dict(os.environ, {"DISPLAY": ":99"}, clear=True):
+            gs = standalone.StandaloneDisplay()
+        self.assertIsNone(gs.get("GAMESCOPE_FOCUSABLE_APPS"))
+        self.assertEqual(gs.focused_app(), HOME_APPID)
+        self.assertEqual(gs.focusable_apps(), [HOME_APPID])
+        self.assertEqual(gs.root_size(), gs.game_root_size())
+        self.assertEqual(gs.game_display(), ":99")
+        self.assertFalse(gs.hdr_output_active())
+
+    def test_focus_reports_what_was_asked(self):
+        focus, seen = standalone.StandaloneFocus(), []
+        focus.on_change(lambda: seen.append((focus.foreground, focus.overlay_mode)))
+        focus.overlay("active")
+        focus.set_foreground(None)
+        self.assertEqual(seen, [(None, "active"), (None, "active")])
+
+    def test_no_app_starts(self):
+        apps = standalone.NoApps()
+        self.assertEqual(apps.running(), [])
+        with self.assertRaises(LaunchError):
+            apps.launch(object())
+
+
+if __name__ == "__main__":
+    unittest.main()

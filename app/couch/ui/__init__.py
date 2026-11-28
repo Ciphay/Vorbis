@@ -33,3 +33,20 @@ def require_gamescope_display() -> str:
     if prop is None:
         raise DisplayError("%s isn't a Gamescope Xwayland; Home only starts in Game Mode" % name)
     return name
+
+
+def require_display() -> str:
+    """The installer's display: any X server that can be reached, but only where a window is safe (standalone.display_allowed)."""
+    from .. import standalone
+    if not standalone.display_allowed():
+        raise DisplayError("the installer opens a window only in the live system (or on a simulated machine)")
+    name = os.environ.get("DISPLAY", "")
+    if not name:
+        raise DisplayError("DISPLAY isn't set")
+    from Xlib import display as xdisplay
+    from .. import xfix
+    try:
+        xfix.repair(xdisplay.Display(name)).close()
+    except Exception as e:
+        raise DisplayError("no connection to %s: %s" % (name, e)) from None
+    return name

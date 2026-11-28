@@ -14,7 +14,7 @@ import threading
 import time
 from typing import Any
 
-from . import APP_ID, PRODUCT, VERSION, i18n, intro, log, paths, system
+from . import APP_ID, PRODUCT, VERSION, i18n, intro, log, paths, standalone, system
 
 _log = log.get("main")
 _STARTED = time.monotonic()         # import of this module = start of the Home process (for the startup times)
@@ -209,6 +209,8 @@ class App:
             _log.warning("COUCH_FAKE_SERVICES=1: Gamescope, focus, apps and input are dummies")
             self.gs, self.focus, self.procs, self.input = fakes.make(
                 self.config, self.session_env, scheduler=GLibScheduler(), use_x=True)
+        elif standalone.installer_mode():
+            self.gs, self.focus, self.procs, self.input = standalone.make(self.config)
         else:
             from .gs.atoms import connect
             from .gs.focus import FocusManager
@@ -522,9 +524,9 @@ def main(argv: list[str] | None = None) -> int:
     _log.info("couch %s starting, pid %d, DISPLAY=%s", VERSION, os.getpid(), os.environ.get("DISPLAY"))
     # Before importing GTK (which already connects to $DISPLAY): the Home runs only
     # in Gamescope and never opens a window on a desktop (SAFETY 13)
-    from .ui import DisplayError, require_gamescope_display
+    from .ui import DisplayError, require_display, require_gamescope_display
     try:
-        require_gamescope_display()
+        (require_display if standalone.installer_mode() else require_gamescope_display)()
     except DisplayError as e:
         _log.critical("Start aborted: %s", e)
         return EXIT_NO_DISPLAY
