@@ -2670,6 +2670,7 @@
  {
   "text": "English",
   "files": [
+   "app/couch/osinstall/engine.py",
    "app/couch/wiring_osinstall.py"
   ]
  },
@@ -3496,6 +3497,12 @@
   "text": "Green",
   "files": [
    "app/couch/settings/accessories.py"
+  ]
+ },
+ {
+  "text": "Grub",
+  "files": [
+   "app/couch/osinstall/engine.py"
   ]
  },
  {
@@ -5826,6 +5833,12 @@
   "text": "Opens the Battle.net launcher. You need Mouse mode to sign in.",
   "files": [
    "app/couch/library/describe.py"
+  ]
+ },
+ {
+  "text": "Optional",
+  "files": [
+   "app/couch/osinstall/engine.py"
   ]
  },
  {
@@ -8256,6 +8269,12 @@
   ]
  },
  {
+  "text": "That is not a Windows partition.",
+  "files": [
+   "app/couch/wiring_osinstall.py"
+  ]
+ },
+ {
   "text": "That isn't running right now.",
   "files": [
    "app/couch/shell.py"
@@ -9179,6 +9198,12 @@
   ]
  },
  {
+  "text": "The installation did not work.",
+  "files": [
+   "app/couch/osinstall/runner.py"
+  ]
+ },
+ {
   "text": "The installation ended unexpectedly.",
   "files": [
    "app/couch/installer/jobs.py"
@@ -9419,6 +9444,12 @@
   ]
  },
  {
+  "text": "The package lists of the system are missing.",
+  "files": [
+   "app/couch/wiring_osinstall.py"
+  ]
+ },
+ {
   "text": "The page crashed and is reloading.",
   "files": [
    "app/couch/browser/window.py"
@@ -9602,6 +9633,12 @@
   "text": "The sign-in was cancelled.",
   "files": [
    "app/couch/wiring_accounts.py"
+  ]
+ },
+ {
+  "text": "The size of the Windows partition could not be read.",
+  "files": [
+   "app/couch/wiring_osinstall.py"
   ]
  },
  {
@@ -11469,6 +11506,12 @@
   "text": "Windows Installer",
   "files": [
    "app/couch/installer/setupexe.py"
+  ]
+ },
+ {
+  "text": "Windows has to be shut down completely (not hibernated) first.",
+  "files": [
+   "app/couch/wiring_osinstall.py"
   ]
  },
  {

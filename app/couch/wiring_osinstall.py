@@ -16,7 +16,7 @@ import threading
 from typing import Any
 
 from . import log
-from .osinstall import disks as disks_mod, fake, hardware, plan as plan_mod, runner
+from .osinstall import disks as disks_mod, engine, fake, hardware, plan as plan_mod, runner
 
 _log = log.get("wiring.osinstall")
 
@@ -29,11 +29,28 @@ LANGUAGES = (
     ("fr", "Français", "fr_FR.UTF-8", "fr", "Europe/Paris"),
     ("it", "Italiano", "it_IT.UTF-8", "it", "Europe/Rome"),
 )
+# code, name (in its own language): the keyboard layouts offered (console keymap names)
+KEYMAPS = (
+    ("us", "English (US)"), ("us-acentos", "English (US, international)"), ("uk", "English (UK)"), ("br-abnt2", "Português (Brasil)"),
+    ("pt-latin9", "Português (Portugal)"), ("de-latin1", "Deutsch"), ("es", "Español"), ("fr", "Français"), ("it", "Italiano"),
+)
+FALLBACK_ZONES = ("America/Sao_Paulo", "America/New_York", "America/Chicago", "America/Los_Angeles", "Europe/Lisbon", "Europe/London",
+                  "Europe/Berlin", "Europe/Madrid", "Europe/Paris", "Europe/Rome", "UTC")
 RESERVED = {"root", "daemon", "bin", "sys", "sync", "games", "man", "mail", "nobody", "admin", "vorbis-live"}
 _USER = re.compile(r"^[a-z_][a-z0-9_-]{0,30}$")
 _HOST = re.compile(r"^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$")
 MIN_PASSWORD = 4
 PACKAGE_LISTS = "/usr/share/vorbis/installer/packages"
+
+
+def read_timezones(zoneinfo: str = "/usr/share/zoneinfo") -> list[str]:
+    """The time zones the system knows (zone1970.tab), sorted; a short list when the file is not there."""
+    try:
+        with open(os.path.join(zoneinfo, "zone1970.tab"), encoding="utf-8") as fh:
+            zones = sorted({ln.split("\t")[2] for ln in fh if ln.strip() and not ln.startswith("#") and ln.count("\t") >= 2})
+    except OSError:
+        zones = []
+    return zones or list(FALLBACK_ZONES)
 
 
 def check_account(username: str, password: str, hostname: str) -> list[str]:
@@ -76,6 +93,7 @@ class OsInstallPart:
     def state(self, params: dict) -> dict:
         return {"ok": True, "active": self.active, "fake": self.fake, "boot": self.boot(), "gpus": self.gpus(),
                 "bluetooth": self.bluetooth(),
+                "keymaps": [{"code": c, "name": n} for c, n in KEYMAPS],
                 "languages": [{"code": c, "name": n, "locale": loc, "keyboard": kb, "timezone": tz} for c, n, loc, kb, tz in LANGUAGES],
                 "running": self.run is not None}
 
@@ -94,7 +112,37 @@ class OsInstallPart:
         disk = self._disk(str(params.get("disk") or ""))
         if disk is None:
             return {"ok": False, "errors": ["disk_missing"], "warnings": [], "partitions": []}
-        return plan_mod.make_plan(disk, str(params.get("how") or ""), str(params.get("fs") or ""), self.boot())
+        try:
+            shrink = int(params.get("shrink") or 0)
+        except (TypeError, ValueError):
+            shrink = 0
+        return plan_mod.make_plan(disk, str(params.get("how") or ""), str(params.get("fs") or ""), self.boot(),
+                                  shrink=shrink, shrink_part=str(params.get("shrinkPart") or ""))
+
+    def timezones(self, params: dict) -> dict:
+        return {"ok": True, "zones": read_timezones()}
+
+    def shrink_info(self, params: dict) -> dict:
+        """How small a Windows (NTFS) partition can get: ntfsresize through the helper (root); simulated: half of it."""
+        path = str(params.get("partition") or "")
+        disk = next((d for d in self.disks() for p in d["partitions"] if p["path"] == path), None)
+        part = next((p for d in self.disks() for p in d["partitions"] if p["path"] == path and p["fstype"] == "ntfs"), None)
+        if disk is None or part is None:
+            return {"ok": False, "message": "That is not a Windows partition."}
+        if self.fake:
+            return {"ok": True, "size": part["size"], "resizable": part["size"] // 2}
+        helper = os.environ.get("COUCH_OSINSTALL_HELPER") or runner.HELPER
+        sudo = os.environ.get("COUCH_OSINSTALL_SUDO")
+        cmd = ([sudo] if sudo else [] if sudo == "" else ["sudo", "-n"]) + [helper, "ntfs-info", path]
+        import json as _json
+        import subprocess
+        try:
+            done = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+            info = _json.loads(done.stdout.strip().splitlines()[-1])
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+            return {"ok": False, "message": "The size of the Windows partition could not be read."}
+        return {"ok": bool(info.get("ok")), "size": part["size"], "resizable": int(info.get("resizable") or 0),
+                "message": "" if info.get("ok") else "Windows has to be shut down completely (not hibernated) first."}
 
     def check(self, params: dict) -> dict:
         errors = check_account(str(params.get("username") or ""), str(params.get("password") or ""), str(params.get("hostname") or ""))
@@ -105,7 +153,8 @@ class OsInstallPart:
         with self.lock:
             if self.run is not None:
                 return {"ok": False, "message": "An installation is already running."}
-            plan = self.plan({"disk": c.get("disk"), "how": c.get("how"), "fs": c.get("fs")})
+            plan = self.plan({"disk": c.get("disk"), "how": c.get("how"), "fs": c.get("fs"), "shrink": c.get("shrink"),
+                              "shrinkPart": c.get("shrinkPart")})
             if not plan["ok"]:
                 return {"ok": False, "message": "The disk can't be used this way.", "errors": plan["errors"]}
             if plan["how"] == "whole" and c.get("confirmed") is not True:
@@ -114,9 +163,23 @@ class OsInstallPart:
             if bad:
                 return {"ok": False, "message": "The account is not valid.", "errors": bad}
             lang = next((x for x in LANGUAGES if x[0] == c.get("language")), LANGUAGES[0])
-            choices = {**c, "plan": plan, "locale": lang[2], "keyboard": lang[3], "gpus": self.gpus()}
-            choices.pop("password", None)               # the password goes to the engine, never into logs or state
-            self.run = runner.Run(choices, lambda p: self.app.rpc.emit("osinstall.progress", p), self._finished, self.fake)
+            keymap = c.get("keyboard") if c.get("keyboard") in {k for k, _ in KEYMAPS} else lang[3]
+            zone = c.get("timezone") if c.get("timezone") in read_timezones() else lang[4]
+            gpus = self.gpus()
+            lists = os.environ.get("COUCH_OSINSTALL_LISTS") or PACKAGE_LISTS
+            packages = hardware.package_lists(lists, plan["fs"], gpus)
+            if not packages and not self.fake:
+                return {"ok": False, "message": "The package lists of the system are missing."}
+            disk = self._disk(plan["disk"])
+            config, creds = engine.build({"locale": lang[2], "keyboard": keymap, "hostname": c.get("hostname"), "username": c.get("username"),
+                                          "password": c.get("password"), "timezone": zone}, plan, disk, packages)
+            request = ""
+            if not self.fake:
+                request = runner.write_request(config, creds, {"disk": plan["disk"], "shrink": plan.get("shrink"),
+                                                               "repo": engine.REPO_PATH, "packages": len(packages)},
+                                               folder=os.environ.get("COUCH_OSINSTALL_RUNDIR") or runner.FOLDER)
+            choices = {"language": lang[0], "locale": lang[2], "keyboard": keymap, "timezone": zone, "gpus": gpus, "plan": plan}
+            self.run = runner.Run(choices, lambda p: self.app.rpc.emit("osinstall.progress", p), self._finished, self.fake, request)
             self.run.start()
         _log.info("Installation started on %s (%s, %s, fake=%s)", plan["disk"], plan["how"], plan["fs"], self.fake)
         return {"ok": True}
@@ -149,6 +212,8 @@ def extend(wiring: Any) -> None:
     rpc.register("osinstall.disks", lambda p: wiring._bg(lambda _p: part.disks_rpc(_p), p or {}))
     rpc.register("osinstall.plan", lambda p: wiring._bg(lambda _p: part.plan(_p), p or {}))
     rpc.register("osinstall.check", lambda p: part.check(p or {}))
+    rpc.register("osinstall.timezones", lambda p: part.timezones(p or {}))
+    rpc.register("osinstall.shrinkInfo", lambda p: wiring._bg(lambda _p: part.shrink_info(_p), p or {}))
     rpc.register("osinstall.start", lambda p: part.start(p or {}))
     rpc.register("osinstall.cancel", lambda p: part.cancel(p or {}))
     rpc.register("osinstall.reboot", lambda p: part.reboot(p or {}))

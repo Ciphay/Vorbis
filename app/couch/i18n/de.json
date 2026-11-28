@@ -2863,5 +2863,9 @@
  "Erasing the disk needs the confirmation.": "Zum Löschen des Datenträgers fehlt die Bestätigung.",
  "The account is not valid.": "Das Konto ist nicht gültig.",
  "Simulated: the machine would restart now.": "Simuliert: der Computer würde jetzt neu starten.",
- "The installation engine (archinstall) is not connected yet.": "Die Installations-Engine (archinstall) ist noch nicht angeschlossen."
+ "The installation engine (archinstall) is not connected yet.": "Die Installations-Engine (archinstall) ist noch nicht angeschlossen.",
+ "That is not a Windows partition.": "Das ist keine Windows-Partition.",
+ "The size of the Windows partition could not be read.": "Die Größe der Windows-Partition ließ sich nicht lesen.",
+ "Windows has to be shut down completely (not hibernated) first.": "Windows muss zuerst ganz heruntergefahren werden (kein Ruhezustand).",
+ "The package lists of the system are missing.": "Die Paketlisten des Systems fehlen."
 }

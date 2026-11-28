@@ -1,0 +1,152 @@
+#!/usr/bin/python3 -I
+"""Privileged helper of the system installer, run as root through sudo from the live session (wiring_osinstall / osinstall.runner):
+
+  vorbis-install-run install /run/vorbis-installer/<request>.json   shrink Windows if asked, run archinstall, carry over the network and
+                                                                    the paired controllers, keep the package repository, unmount
+  vorbis-install-run ntfs-info /dev/<partition>                     JSON {"ok", "resizable"}: the smallest size an NTFS partition can have
+
+It prints progress lines for the caller: `STEP <id> <percent>` and, at the end, `RESULT ok` or `RESULT error <text>`.
+It only accepts request files in /run/vorbis-installer that belong to the user that called sudo, and device paths under /dev.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+
+from couch.osinstall import carry  # noqa: E402
+
+FOLDER = "/run/vorbis-installer"
+MOUNT = "/mnt"
+DEVICE = re.compile(r"^/dev/[a-zA-Z0-9_-]+$")
+STEPS = ("partition", "format", "packages", "configure", "network", "bootloader", "finish")
+
+
+def say(line: str) -> None:
+    print(line, flush=True)
+
+
+def step(name: str, percent: int = 0) -> None:
+    say("STEP %s %d" % (name, percent))
+
+
+def fail(text: str) -> None:
+    say("RESULT error %s" % text.replace("\n", " ")[:300])
+    sys.exit(1)
+
+
+def request_path(arg: str) -> str:
+    real = os.path.realpath(arg)
+    if os.path.dirname(real) != FOLDER:
+        fail("the request is not in %s" % FOLDER)
+    caller = os.environ.get("SUDO_UID")
+    if caller is None or os.stat(real).st_uid != int(caller):
+        fail("the request does not belong to the caller")
+    return real
+
+
+def ntfs_info(device: str) -> None:
+    if not DEVICE.match(device):
+        fail("bad device")
+    done = subprocess.run(["ntfsresize", "--info", "--force", "--no-progress-bar", device], capture_output=True, text=True)
+    m = re.search(r"You might resize at (\d+) bytes", done.stdout + done.stderr)
+    say(json.dumps({"ok": bool(m), "resizable": int(m.group(1)) if m else 0}))
+
+
+def shrink(info: dict, disk: str) -> None:
+    """Make an NTFS partition smaller: the filesystem first (checked before, with a safety margin), then its entry in the table."""
+    part, new_size = info["partition"], int(info["newSize"])
+    if not DEVICE.match(part):
+        fail("bad partition")
+    subprocess.run(["ntfsresize", "--force", "--no-action", "--size", str(new_size), part], check=True)
+    subprocess.run(["ntfsresize", "--force", "--size", str(new_size), part], check=True)
+    number = re.search(r"(\d+)$", part).group(1)
+    start = int(open("/sys/class/block/%s/start" % os.path.basename(part)).read()) * 512
+    end_mib = (start + new_size + (1 << 20) - 1) // (1 << 20)
+    subprocess.run(["parted", "---pretend-input-tty", "--script", disk, "resizepart", number, "%dMiB" % end_mib],
+                   input="Yes\n", text=True, check=True)
+    subprocess.run(["partprobe", disk], check=False)
+
+
+def run_archinstall(config: str, creds: str, total: int) -> None:
+    cmd = ["archinstall", "--config", config, "--creds", creds, "--silent", "--skip-ntp", "--skip-wkd", "--skip-version-check",
+           "--skip-wifi-check"]
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    current, seen = "partition", 0
+    step(current, 0)
+    order = {"partition": 0, "format": 1, "packages": 2, "configure": 3, "bootloader": 5}
+    patterns = (("format", re.compile(r"mkfs|Formatting|Creating filesystem", re.I)),
+                ("packages", re.compile(r"pacstrap|Installing packages|Installing\s+\d+ package", re.I)),
+                ("configure", re.compile(r"Setting hostname|Setting up locale|Enabling service|Adding user|Installing swap|zram", re.I)),
+                ("bootloader", re.compile(r"grub-install|Installing grub|GRUB", re.I)))
+    for line in proc.stdout:
+        text = line.rstrip()
+        for name, pattern in patterns:
+            if pattern.search(text) and order[name] > order[current]:
+                step(current, 100)
+                current, seen = name, 0
+                step(current, 0)
+        m = re.search(r"\((\d+)/(\d+)\) installing", text)
+        if m and current == "packages":
+            seen = int(m.group(1)) * 100 // max(1, int(m.group(2)))
+            step("packages", seen)
+    code = proc.wait()
+    if code != 0:
+        fail("archinstall ended with code %d (see /var/log/archinstall/install.log)" % code)
+    step(current, 100)
+
+
+def install(path: str) -> None:
+    req = json.load(open(request_path(path)))
+    config, creds = req["config"], req["creds"]
+    for f in (config, creds):
+        if os.path.dirname(os.path.realpath(f)) != FOLDER:
+            fail("a file of the request is not in %s" % FOLDER)
+    if req.get("shrink"):
+        step("partition", 0)
+        shrink(req["shrink"], req["disk"])
+    run_archinstall(config, creds, int(req.get("packages") or 0))
+    for name in STEPS[3:4]:
+        step(name, 100)
+    step("network", 0)
+    if os.path.isdir(os.path.join(MOUNT, "etc")):
+        got = carry.carry_over("/", MOUNT)
+        say("CARRIED %s" % json.dumps(got))
+        repo = req.get("repo")
+        if repo and os.path.isdir(repo):
+            shutil.copytree(repo, os.path.join(MOUNT, "opt/vorbis-repo"), symlinks=True, dirs_exist_ok=True)
+    step("network", 100)
+    step("bootloader", 100)
+    step("finish", 0)
+    for f in (config, creds, path):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    subprocess.run(["sync"], check=False)
+    subprocess.run(["umount", "-R", MOUNT], check=False)
+    step("finish", 100)
+    say("RESULT ok")
+
+
+def main() -> None:
+    if os.geteuid() != 0:
+        fail("must run as root")
+    if len(sys.argv) == 3 and sys.argv[1] == "install":
+        install(sys.argv[2])
+    elif len(sys.argv) == 3 and sys.argv[1] == "ntfs-info":
+        ntfs_info(sys.argv[2])
+    else:
+        fail("usage: vorbis-install-run install <request.json> | ntfs-info /dev/<partition>")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as e:
+        fail("%s failed (%d)" % (os.path.basename(str(e.cmd[0])), e.returncode))
+    except (OSError, ValueError, KeyError) as e:
+        fail(str(e))

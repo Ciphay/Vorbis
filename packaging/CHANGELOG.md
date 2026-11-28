@@ -36,4 +36,7 @@ Erste Fassung von Vorbis OS: ein Konsolen-Startbildschirm für den Spielmodus vo
   Die Tastatur geht als Controller-Taste an Python (`input.inject`) und wird wie eine behandelt.
 - **Installer: Controller zuerst:** Der Installer beginnt mit „Controller verbinden“ (Bluetooth oder USB, sonst Maus und Tastatur) und geht von selbst weiter, sobald einer
   verbunden ist. Netzwerk und gekoppelte Controller sollen ins installierte System übernommen werden (`osinstall/carry.py`; noch nicht an archinstall angeschlossen).
+- **Installer: Motor und Bildschirme:** Der Installer erzeugt die Konfiguration für `archinstall` (Partitionen für UEFI und BIOS, btrfs mit Unterlaufwerken und Snapper, GRUB mit os-prober)
+  und startet einen privilegierten Helfer (`vorbis-install-run`), der auch Netzwerk und gekoppelte Controller ins neue System übernimmt. Neu: Tastatur und Zeitzone,
+  Windows verkleinern, der Controller-Bildschirm mit großem Symbol und Rückweg. Sprache und Tastaturlisten ohne technische Kürzel.
 - **Eingabe aus der Szene:** Wer das Pad liest (Home, Overlay, App, Maus), wird aus Szene und Overlay berechnet.

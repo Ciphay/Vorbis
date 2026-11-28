@@ -1,4 +1,5 @@
 """The system installer: disks from lsblk, what a plan does with a disk, the account checks, the package lists, the simulated run."""
+import json
 import os
 import sys
 import tempfile
@@ -50,39 +51,63 @@ class PlanTests(unittest.TestCase):
         p = plan.make_plan(fake_disks()["sda"], "whole", "btrfs", "uefi")
         self.assertTrue(p["ok"])
         self.assertEqual([x["role"] for x in p["partitions"]], ["efi", "root"])
+        self.assertEqual(p["table"], "gpt")
         root = p["partitions"][-1]
         self.assertEqual(root["fs"], "btrfs")
         self.assertIn("@.snapshots", [s["name"] for s in root["subvolumes"]])
         self.assertIn("erases_disk", p["warnings"])
         self.assertTrue(p["snapshots"])
-        total = sum(x["size"] for x in p["partitions"])
-        self.assertLessEqual(total, fake_disks()["sda"]["size"])
+        self.assertLessEqual(sum(x["size"] for x in p["partitions"]), fake_disks()["sda"]["size"])
 
-    def test_whole_disk_bios_gets_a_bios_boot_partition_and_ext4_has_no_snapshots(self):
+    def test_whole_disk_bios_is_mbr_with_a_boot_partition_and_ext4_has_no_snapshots(self):
         p = plan.make_plan(fake_disks()["sda"], "whole", "ext4", "bios")
-        self.assertEqual([x["role"] for x in p["partitions"]], ["bios_boot", "root"])
+        self.assertEqual((p["table"], [x["role"] for x in p["partitions"]]), ("dos", ["boot", "root"]))
+        self.assertEqual(p["partitions"][0]["mount"], "/boot")
         self.assertFalse(p["snapshots"])
         self.assertNotIn("subvolumes", p["partitions"][-1])
 
+    def test_bios_whole_disk_over_2tib_is_refused(self):
+        d = dict(fake_disks()["sda"])
+        d["size"] = 3 * (1 << 40)
+        self.assertIn("mbr_limit", plan.make_plan(d, "whole", "btrfs", "bios")["errors"])
+
     def test_erasing_a_disk_with_windows_says_so(self):
-        p = plan.make_plan(fake_disks()["nvme0n1"], "whole", "btrfs", "uefi")
-        self.assertIn("erases_windows", p["warnings"])
+        self.assertIn("erases_windows", plan.make_plan(fake_disks()["nvme0n1"], "whole", "btrfs", "uefi")["warnings"])
 
     def test_dual_boot_uses_the_free_area_and_the_existing_efi_partition(self):
-        d = fake_disks()["nvme0n1"]
-        p = plan.make_plan(d, "free", "btrfs", "uefi")
+        p = plan.make_plan(fake_disks()["nvme0n1"], "free", "btrfs", "uefi")
         self.assertTrue(p["ok"], p)
         efi = p["partitions"][0]
-        self.assertEqual((efi["role"], efi["format"], efi["path"]), ("efi", False, "/dev/nvme0n1p1"))
-        self.assertGreater(p["partitions"][-1]["start"], 600 * GIB)
+        self.assertEqual((efi["role"], efi["format"], efi["path"], efi["exists"]), ("efi", False, "/dev/nvme0n1p1", True))
+        self.assertGreater(p["areaStart"], 600 * GIB)
+        self.assertEqual(p["areaStart"] % (1 << 20), 0)
         self.assertIn("windows_fast_startup", p["warnings"])
         self.assertIn("windows_bitlocker", p["warnings"])
         self.assertNotIn("erases_disk", p["warnings"])
 
-    def test_no_free_space_for_dual_boot_on_an_empty_full_disk(self):
+    def test_bios_dual_boot_needs_an_mbr_disk(self):
+        self.assertIn("bios_gpt", plan.make_plan(fake_disks()["nvme0n1"], "free", "btrfs", "bios")["errors"])
+
+    def test_no_free_space_for_dual_boot_on_a_full_disk(self):
         d = dict(fake_disks()["sda"])
         d["free"] = []
         self.assertEqual(plan.make_plan(d, "free", "btrfs", "uefi")["errors"], ["no_free_space"])
+
+    def test_shrinking_windows_makes_room_after_the_smaller_partition(self):
+        d = fake_disks()["nvme0n1"]
+        p = plan.make_plan(d, "shrink", "btrfs", "uefi", shrink=100 * GIB, shrink_part="/dev/nvme0n1p3")
+        self.assertTrue(p["ok"], p)
+        self.assertEqual(p["shrink"]["partition"], "/dev/nvme0n1p3")
+        self.assertEqual(p["shrink"]["newSize"], 500 * GIB)
+        self.assertIn("shrinks_windows", p["warnings"])
+        win = next(x for x in d["partitions"] if x["path"] == "/dev/nvme0n1p3")
+        self.assertEqual(p["areaStart"], -(-(win["start"] + 500 * GIB) // (1 << 20)) * (1 << 20))
+
+    def test_shrink_sizes_that_do_not_fit_are_refused(self):
+        d = fake_disks()["nvme0n1"]
+        self.assertIn("shrink_size", plan.make_plan(d, "shrink", "btrfs", "uefi", shrink=10 * GIB)["errors"])
+        self.assertIn("shrink_size", plan.make_plan(d, "shrink", "btrfs", "uefi", shrink=600 * GIB)["errors"])
+        self.assertIn("no_windows", plan.make_plan(fake_disks()["sda"], "shrink", "btrfs", "uefi", shrink=100 * GIB)["errors"])
 
     def test_the_installer_stick_is_refused(self):
         p = plan.make_plan(fake_disks()["sdb"], "whole", "btrfs", "uefi")
@@ -155,12 +180,56 @@ class RunTests(unittest.TestCase):
         self.assertTrue(ended.wait(10))
         self.assertEqual(result, [(False, "cancelled")])
 
-    def test_the_real_run_says_the_engine_is_not_connected(self):
-        ended, result = threading.Event(), []
-        runner.Run({}, lambda p: None, lambda ok, err: (result.append((ok, err)), ended.set()), fake=False).start()
-        self.assertTrue(ended.wait(5))
-        self.assertEqual(result[0][0], False)
-        self.assertIn("not connected", result[0][1])
+    def run_real(self, script):
+        """The real run against a stand-in helper (a shell script) without sudo."""
+        with tempfile.TemporaryDirectory() as d:
+            helper = os.path.join(d, "helper")
+            with open(helper, "w") as fh:
+                fh.write("#!/bin/sh\n" + script)
+            os.chmod(helper, 0o755)
+            os.environ["COUCH_OSINSTALL_HELPER"], os.environ["COUCH_OSINSTALL_SUDO"] = helper, ""
+            try:
+                events, ended, result = [], threading.Event(), []
+                run = runner.Run({}, events.append, lambda ok, err: (result.append((ok, err)), ended.set()), fake=False, request="/x")
+                run.start()
+                self.assertTrue(ended.wait(10))
+            finally:
+                del os.environ["COUCH_OSINSTALL_HELPER"], os.environ["COUCH_OSINSTALL_SUDO"]
+            return events, result
+
+    def test_the_real_run_follows_the_helper(self):
+        events, result = self.run_real("echo STEP partition 0\necho STEP format 50\necho STEP packages 30\necho STEP bootloader 100\necho RESULT ok\n")
+        self.assertEqual(result, [(True, "")])
+        mid = next(e for e in events if e["percent"] and e["items"][2]["state"] == "running")
+        self.assertEqual([i["state"] for i in mid["items"][:2]], ["done", "done"], "the steps before a running one are done")
+        self.assertTrue(all(i["state"] == "done" for i in events[-1]["items"]))
+
+    def test_the_real_run_reports_an_error_of_the_helper(self):
+        events, result = self.run_real("echo STEP packages 10\necho RESULT error archinstall ended with code 1\nexit 1\n")
+        self.assertEqual(result, [(False, "archinstall ended with code 1")])
+
+    def test_the_real_run_without_a_result_is_an_error(self):
+        events, result = self.run_real("echo STEP partition 0\nexit 3\n")
+        self.assertFalse(result[0][0])
+        self.assertIn("code 3", result[0][1])
+
+    def test_a_missing_helper_is_an_error_not_a_crash(self):
+        os.environ["COUCH_OSINSTALL_HELPER"], os.environ["COUCH_OSINSTALL_SUDO"] = "/nonexistent/helper", ""
+        try:
+            ended, result = threading.Event(), []
+            runner.Run({}, lambda p: None, lambda ok, err: (result.append((ok, err)), ended.set()), fake=False, request="/x").start()
+            self.assertTrue(ended.wait(5))
+        finally:
+            del os.environ["COUCH_OSINSTALL_HELPER"], os.environ["COUCH_OSINSTALL_SUDO"]
+        self.assertFalse(result[0][0])
+
+    def test_request_files_are_private(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = runner.write_request({"a": 1}, {"users": []}, {"disk": "/dev/x"}, folder=os.path.join(d, "run"))
+            for name in ("config.json", "creds.json", "request.json"):
+                self.assertEqual(oct(os.stat(os.path.join(d, "run", name)).st_mode & 0o777), "0o600")
+            self.assertEqual(oct(os.stat(os.path.join(d, "run")).st_mode & 0o777), "0o700")
+            self.assertEqual(json.load(open(path))["disk"], "/dev/x")
 
 
 class CarryTests(unittest.TestCase):
@@ -207,6 +276,82 @@ class CarryTests(unittest.TestCase):
             self.assertFalse(hardware.bluetooth_present(root))
             os.makedirs(os.path.join(root, "sys/class/bluetooth/hci0"))
             self.assertTrue(hardware.bluetooth_present(root))
+
+
+class EngineTests(unittest.TestCase):
+    CHOICES = {"locale": "pt_BR.UTF-8", "keyboard": "br-abnt2", "hostname": "vorbis-pc", "username": "rafael", "password": "secret1",
+               "timezone": "America/Sao_Paulo"}
+
+    def build(self, disk, how, fs, boot, **kw):
+        from couch.osinstall import engine
+        p = plan.make_plan(fake_disks()[disk], how, fs, boot, **kw)
+        self.assertTrue(p["ok"], p)
+        return engine.build(self.CHOICES, p, fake_disks()[disk], ["base", "vorbis"]), p
+
+    def test_whole_disk_uefi_btrfs(self):
+        (cfg, creds), p = self.build("sda", "whole", "btrfs", "uefi")
+        dm = cfg["disk_config"]["device_modifications"][0]
+        self.assertEqual((dm["device"], dm["wipe"]), ("/dev/sda", True))
+        efi, root = dm["partitions"]
+        self.assertEqual((efi["fs_type"], efi["mountpoint"], efi["flags"], efi["status"]), ("fat32", "/boot/efi", ["boot", "esp"], "create"))
+        self.assertEqual(efi["start"]["value"], 1 << 20)
+        self.assertEqual(root["start"]["value"], (1 << 20) + (1 << 30), "the root starts where the EFI partition ends")
+        self.assertIsNone(root["mountpoint"])
+        self.assertEqual([b["name"] for b in root["btrfs"]], ["@", "@home", "@log", "@pkg", "@.snapshots"])
+        self.assertNotIn("btrfs_options", cfg["disk_config"], "archinstall would drop it: Snapper is set up by custom_commands")
+        self.assertTrue(any("snapper-timeline.timer" in c for c in cfg["custom_commands"]))
+        end = root["start"]["value"] + root["size"]["value"]
+        self.assertLessEqual(end, fake_disks()["sda"]["size"] - (1 << 20), "a MiB is left at the end for the table")
+
+    def test_ext4_has_no_btrfs_options(self):
+        (cfg, _), _ = self.build("sda", "whole", "ext4", "uefi")
+        self.assertEqual(cfg["disk_config"]["device_modifications"][0]["partitions"][-1]["mountpoint"], "/")
+        self.assertFalse(any("snapper" in c for c in cfg["custom_commands"]), "no snapshots on ext4")
+
+    def test_bios_has_a_boot_partition(self):
+        (cfg, _), _ = self.build("sda", "whole", "ext4", "bios")
+        boot = cfg["disk_config"]["device_modifications"][0]["partitions"][0]
+        self.assertEqual((boot["mountpoint"], boot["fs_type"], boot["flags"]), ("/boot", "ext4", ["boot"]))
+
+    def test_dual_boot_keeps_windows_and_mounts_its_efi_partition(self):
+        (cfg, _), p = self.build("nvme0n1", "free", "btrfs", "uefi")
+        dm = cfg["disk_config"]["device_modifications"][0]
+        self.assertFalse(dm["wipe"])
+        self.assertEqual(cfg["disk_config"]["config_type"], "manual_partitioning")
+        efi, root = dm["partitions"]
+        self.assertEqual((efi["status"], efi["dev_path"], efi["mountpoint"]), ("existing", "/dev/nvme0n1p1", "/boot/efi"))
+        self.assertEqual(root["start"]["value"], p["areaStart"])
+        self.assertGreater(root["start"]["value"], 600 * GIB)
+
+    def test_the_rest_of_the_configuration(self):
+        (cfg, creds), _ = self.build("sda", "whole", "btrfs", "uefi")
+        self.assertEqual(cfg["bootloader_config"]["bootloader"], "Grub")
+        self.assertEqual(cfg["locale_config"], {"kb_layout": "br-abnt2", "sys_enc": "UTF-8", "sys_lang": "pt_BR"})
+        self.assertEqual((cfg["hostname"], cfg["timezone"]), ("vorbis-pc", "America/Sao_Paulo"))
+        self.assertEqual(cfg["network_config"], {"type": "nm"})
+        self.assertIn("multilib", cfg["mirror_config"]["optional_repositories"])
+        self.assertEqual(cfg["mirror_config"]["custom_repositories"][0]["url"], "file:///opt/vorbis-repo")
+        self.assertIn("/usr/lib/vorbis/session/vorbis-set-session --user rafael vorbis", cfg["custom_commands"])
+        self.assertTrue(any("GRUB_DISABLE_OS_PROBER=false" in c for c in cfg["custom_commands"]))
+        self.assertTrue(any("GRUB_DEFAULT=saved" in c for c in cfg["custom_commands"]), "GRUB remembers the last system chosen")
+        self.assertIn("systemctl enable vorbis-firstboot.service", cfg["custom_commands"])
+        self.assertEqual(creds["users"], [{"username": "rafael", "!password": "secret1", "sudo": True}])
+        self.assertNotIn("secret1", str(cfg), "the password goes only into the credentials")
+
+
+class ShrinkEngineTests(unittest.TestCase):
+    def test_shrinking_windows_installs_into_the_freed_room(self):
+        from couch.osinstall import engine
+        d = fake_disks()["nvme0n1"]
+        p = plan.make_plan(d, "shrink", "btrfs", "uefi", shrink=100 * GIB, shrink_part="/dev/nvme0n1p3")
+        cfg, _ = engine.build(EngineTests.CHOICES, p, d, ["base"])
+        dm = cfg["disk_config"]["device_modifications"][0]
+        self.assertFalse(dm["wipe"], "Windows is not wiped")
+        root = dm["partitions"][-1]
+        self.assertEqual(root["start"]["value"], p["areaStart"])
+        win = next(x for x in d["partitions"] if x["path"] == "/dev/nvme0n1p3")
+        self.assertGreaterEqual(root["start"]["value"], win["start"] + 500 * GIB, "the new root starts after the smaller Windows partition")
+        self.assertEqual(p["shrink"], {"partition": "/dev/nvme0n1p3", "newSize": 500 * GIB, "freed": p["shrink"]["freed"]})
 
 
 if __name__ == "__main__":

@@ -51,8 +51,9 @@
 .flow.setup .row[data-row-id="flatpak"] .row-label, .flow.setup .row[data-row-id="flatpak"] .row-icon,
 .flow.setup .row[data-row-id="nospace"] .row-label, .flow.setup .row[data-row-id="nospace"] .row-icon { color: var(--c-setup-warn); }
 
-/* System installer: the "connect your controller" screen (screens/osinstall.js) */
-.osi-padbox { flex: 0 0 34rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4rem; color: var(--c-text-2); }
-.osi-padbox .osi-padicon { width: 24rem; height: 24rem; }
-.osi-padbox .osi-padcap { font-size: var(--fs-value); line-height: var(--lh-value); text-align: center; }
+/* System installer: the "connect your controller" screen (screens/osinstall.js): a big icon, centred above the buttons */
+.osi-padbox { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2rem; color: var(--c-text-2); text-align: center; }
+.osi-padbox .osi-padicon { width: 46rem; height: 46rem; }
+.osi-padbox .osi-padcap { font-size: var(--fs-title, var(--fs-value)); line-height: var(--lh-value); color: var(--c-text); }
+.osi-padbox .osi-padlines { font-size: var(--fs-value); line-height: var(--lh-value); max-width: 120rem; }
 .osi-padbox.is-ok { color: var(--c-text); }

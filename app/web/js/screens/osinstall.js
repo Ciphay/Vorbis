@@ -21,11 +21,13 @@ import { toast } from "../components/toast.js";
 import { askText } from "../components/osk-input.js";
 import { stepScreen, screenOf, isTop, openNetwork } from "./setup.js";
 
-const TOTAL = 6;
-const STEP = { "osi-language": 1, "osi-network": 2, "osi-disk": 3, "osi-type": 4, "osi-account": 5, "osi-summary": 6 };
-const ORDER = ["osi-language", "osi-network", "osi-disk", "osi-type", "osi-account", "osi-summary"];
+const TOTAL = 7;
+const STEP = { "osi-language": 1, "osi-region": 2, "osi-network": 3, "osi-disk": 4, "osi-type": 5, "osi-account": 6, "osi-summary": 7 };
+const ORDER = ["osi-language", "osi-region", "osi-network", "osi-disk", "osi-type", "osi-account", "osi-summary"];
 const CRUMB = { total: TOTAL, crumbText: S.osiCrumb, name: S.osiName };
 const GB = 1000 * 1000 * 1000;
+const GIB = 1024 * 1024 * 1024;
+const SHRINK_PRESETS = [50, 100, 150, 200, 300, 400, 500, 800];       // GiB for Vorbis OS
 
 function flowOf(params) {
   if (!params.flow || typeof params.flow !== "object") {
@@ -69,49 +71,44 @@ async function openSettingsPage(id, title) {
 }
 function createController(params = {}) {
   const flow = flowOf(params);
-  const icon0 = icon("gamepad", "osi-padicon");
-  const cap = h("div.osi-padcap", { text: S.osiPadWaiting });
-  const side = h("div.osi-padbox", icon0, cap);
-  const s = stepScreen({ step: 0, title: S.osiControllerTitle, lead: S.osiControllerText, more: S.osiControllerMore, ...CRUMB, side,
-    handlers: { onPress: (row) => press(row) } });
-  s.setButtons([{ id: "skip", label: S.osiSkipPad, press: () => go(false) }]);
+  const back = !!params.back;                                   // came back from the language screen: do not move on by itself
+  const status = h("div.osi-padcap", { text: S.osiPadWaiting });
+  const lines = h("div.osi-padlines");
+  const box = h("div.osi-padbox", icon("gamepad", "osi-padicon"), status, lines);
+  const s = stepScreen({ step: 0, title: S.osiControllerTitle, lead: S.osiControllerText, more: S.osiControllerMore, ...CRUMB });
+  // The screen is the icon and the buttons: the (empty) list is not shown
+  s.el.querySelector(".flow-list").hidden = true;
+  s.list.scrollbar.hidden = true;
+  s.el.querySelector(".setup-body").append(box);
   const pads = () => (store.state.pads || []);
   let left = false;
-  const rows = () => {
-    const connected = pads();
-    const bt = !!(flow.info && flow.info.bluetooth);
-    return [
-      { id: "pads", type: "info", label: S.osiPads, value: connected.length ? connected.map((p) => p.name || S.osiPadGeneric).join(", ") : S.osiPadsNone,
-        icon: connected.length ? "check" : "gamepad" },
-      bt ? { id: "bt", type: "info", label: "Bluetooth", value: S.osiBtReady, icon: "bluetooth", hint: S.osiBtHow }
-        : { id: "bt", type: "info", label: "Bluetooth", value: S.osiBtNone, icon: "warn", hint: S.osiBtNoneHint },
-      { id: "pair", type: "action", label: S.osiPair, icon: "bluetooth", enabled: bt, hint: bt ? "" : S.osiBtNone },
-      { id: "usb", type: "info", label: S.osiUsb, value: S.osiUsbText, icon: "lan" },
-    ];
-  };
+  const bt = () => !!(flow.info && flow.info.bluetooth);
+  function buttons() {
+    const defs = [];
+    if (bt()) defs.push({ id: "pair", label: S.osiPair, press: () => openSettingsPage("accessories.pair", S.osiPair) });
+    defs.push(back || pads().length ? { id: "next", label: S.setupNext, main: true, press: () => go() } : { id: "skip", label: S.osiSkipPad, press: () => go() });
+    s.setButtons(defs);
+  }
   function paint() {
     const connected = pads();
-    cap.textContent = connected.length ? S.osiPadConnected : S.osiPadWaiting;
-    side.classList.toggle("is-ok", connected.length > 0);
-    s.list.setRows(rows());
+    status.textContent = connected.length ? S.osiPadConnected + ": " + connected.map((p) => p.name || S.osiPadGeneric).join(", ") : S.osiPadWaiting;
+    box.classList.toggle("is-ok", connected.length > 0);
+    lines.replaceChildren(h("div", { text: bt() ? S.osiPadBtLine : S.osiPadNoBtLine }), h("div", { text: S.osiPadUsbLine }));
+    buttons();
   }
-  // A controller (Bluetooth or USB) connects: say so and go on
+  // A controller (Bluetooth or USB) connects: say so and go on (not when the person came back to this screen)
   function arrived() {
     const connected = pads();
-    if (left || !connected.length) return;
+    if (left || back || !connected.length) return;
     left = true;
     toast({ title: S.osiPadConnected, body: connected.map((p) => p.name || S.osiPadGeneric).join(", "), icon: "gamepad", sound: false });
-    go(true);
+    go();
   }
   function go() { left = true; router.replace("osi-language", { flow }); }
-  function press(row) {
-    if (row.id === "pair") { openSettingsPage("accessories.pair", S.osiPair); return true; }
-    return false;
-  }
   const off = store.subscribe(["pads"], () => { if (inst.alive) { paint(); arrived(); } });
   const inst = screenOf(s, { destroy: off, onShow: paint });
-  s.onCircle = null;
-  s.list.setLoading();
+  s.onCircle = () => askLeave();
+  paint();
   loadInfo(flow).then(() => { if (inst.alive) { paint(); arrived(); } });
   return inst;
 }
@@ -120,33 +117,84 @@ function createController(params = {}) {
 function createLanguage(params = {}) {
   const flow = flowOf(params);
   const s = stepScreen({ step: 1, title: S.osiLanguageTitle, lead: S.osiLanguageText, more: S.osiLanguageMore, ...CRUMB, handlers: { onPress: (row) => pick(row) } });
-  navButtons(s, flow, "osi-language", { back: false });
+  s.setButtons([
+    { id: "back", label: S.setupBack, press: () => router.replace("osi-controller", { flow, back: true }) },
+    { id: "next", label: S.setupNext, main: true, press: () => nextStep(flow, "osi-language") },
+  ]);
   s.setDisabled("next", !flow.language);
   s.list.setLoading();
   const rows = () => {
     const info = flow.info || {};
-    const out = (info.languages || []).map((l) => ({ id: "lang:" + l.code, type: "action", label: l.name, icon: l.code === flow.language ? "check" : "globe",
-      note: l.locale, lang: l }));
-    out.push({ id: "boot", type: "info", label: S.osiBootMode, value: info.boot === "uefi" ? "UEFI" : "BIOS (legacy)", section: S.osiMachine });
-    return out;
+    return (info.languages || []).map((l) => ({ id: "lang:" + l.code, type: "action", label: l.name, icon: l.code === flow.language ? "check" : "globe", lang: l }));
   };
   function pick(row) {
     if (!row.lang) return false;
     flow.language = row.lang.code;
+    flow.keyboard = row.lang.keyboard;              // the keyboard and the time zone follow the language, until they are chosen on the next screen
+    flow.timezone = row.lang.timezone;
     s.setDisabled("next", false);
     s.list.setRows(rows());
     return true;
   }
   const inst = screenOf(s);
-  s.onCircle = () => askLeave();
+  s.onCircle = () => router.replace("osi-controller", { flow, back: true });
   loadInfo(flow).then(() => { if (inst.alive) s.list.setRows(rows()); });
   return inst;
 }
 
-// ---------------------------------------------------------------- 2 Network
+// ---------------------------------------------------------------- 2 Keyboard and time zone
+function createRegion(params = {}) {
+  const flow = flowOf(params);
+  const s = stepScreen({ step: 2, title: S.osiRegionTitle, lead: S.osiRegionText, more: S.osiRegionMore, ...CRUMB, handlers: { onPress: (row) => pick(row) } });
+  navButtons(s, flow, "osi-region");
+  const rows = () => {
+    const maps = (flow.info && flow.info.keymaps) || [];
+    const out = maps.map((k, i) => ({ id: "key:" + k.code, type: "action", label: k.name, icon: k.code === flow.keyboard ? "check" : "keyboard",
+      section: i === 0 ? S.osiKeyboard : undefined }));
+    out.push({ id: "zone", type: "action", label: S.osiTimezone, icon: "clock", value: flow.timezone || "UTC", section: S.osiTimezone });
+    return out;
+  };
+  function pick(row) {
+    if (row.id === "zone") { router.go("osi-zone", { flow }); return true; }
+    if (row.id.startsWith("key:")) { flow.keyboard = row.id.slice(4); s.list.setRows(rows()); return true; }
+    return false;
+  }
+  const inst = screenOf(s, { onShow: () => s.list.setRows(rows()) });
+  s.onCircle = () => prevStep(flow, "osi-region");
+  s.list.setLoading();
+  loadInfo(flow).then(() => { if (inst.alive) s.list.setRows(rows()); });
+  return inst;
+}
+
+// The list of time zones (a screen of its own: pressing one chooses it and goes back)
+function createZone(params = {}) {
+  const flow = flowOf(params);
+  const s = stepScreen({ step: 0, title: S.osiTimezone, lead: S.osiZoneText, more: S.osiRegionMore, ...CRUMB, handlers: { onPress: (row) => pick(row) } });
+  s.setButtons([{ id: "back", label: S.setupBack, press: () => router.back() }]);
+  let zones = [];
+  const rows = () => zones.map((z) => ({ id: "z:" + z, type: "action", label: z.replace(/_/g, " "), icon: z === flow.timezone ? "check" : "globe" }));
+  function pick(row) {
+    if (!row.id.startsWith("z:")) return false;
+    flow.timezone = row.id.slice(2);
+    router.back();
+    return true;
+  }
+  const inst = screenOf(s);
+  s.onCircle = () => router.back();
+  s.list.setLoading();
+  ask("osinstall.timezones").then((r) => {
+    zones = (r && r.zones) || [];
+    if (!inst.alive) return;
+    s.list.setRows(rows());
+    if (flow.timezone) s.list.show("z:" + flow.timezone);
+  });
+  return inst;
+}
+
+// ---------------------------------------------------------------- 3 Network
 function createNetwork(params = {}) {
   const flow = flowOf(params);
-  const s = stepScreen({ step: 2, title: S.osiNetworkTitle, lead: S.osiNetworkText, more: S.osiNetworkMore, ...CRUMB,
+  const s = stepScreen({ step: 3, title: S.osiNetworkTitle, lead: S.osiNetworkText, more: S.osiNetworkMore, ...CRUMB,
     handlers: { onPress: (row) => (row.id === "wifi" ? (openNetwork("network.wifi"), true) : row.id === "net" ? (openNetwork("network"), true) : false) } });
   navButtons(s, flow, "osi-network");
   const online = () => String((store.state.network && store.state.network.state) || "") === "connected" || !!(flow.info && flow.info.fake);
@@ -168,10 +216,10 @@ function createNetwork(params = {}) {
   return inst;
 }
 
-// ---------------------------------------------------------------- 3 Disk
+// ---------------------------------------------------------------- 4 Disk
 function createDisk(params = {}) {
   const flow = flowOf(params);
-  const s = stepScreen({ step: 3, title: S.osiDiskTitle, lead: S.osiDiskText, more: S.osiDiskMore, ...CRUMB, handlers: { onPress: (row) => pick(row) } });
+  const s = stepScreen({ step: 4, title: S.osiDiskTitle, lead: S.osiDiskText, more: S.osiDiskMore, ...CRUMB, handlers: { onPress: (row) => pick(row) } });
   navButtons(s, flow, "osi-disk");
   s.setDisabled("next", !flow.disk);
   s.list.setLoading();
@@ -198,13 +246,18 @@ function createDisk(params = {}) {
   return inst;
 }
 
-// ---------------------------------------------------------------- 4 Type of installation
+// ---------------------------------------------------------------- 5 Type of installation
 function createType(params = {}) {
   const flow = flowOf(params);
-  const s = stepScreen({ step: 4, title: S.osiTypeTitle, lead: S.osiTypeText, more: S.osiTypeMore, ...CRUMB, handlers: { onPress: (row) => pick(row) } });
+  const s = stepScreen({ step: 5, title: S.osiTypeTitle, lead: S.osiTypeText, more: S.osiTypeMore, ...CRUMB, handlers: { onPress: (row) => pick(row) } });
   navButtons(s, flow, "osi-type");
   const disk = () => diskOf(flow);
   const optionOk = (how) => !!(disk() && disk().options && disk().options[how] && disk().options[how].ok);
+  const optReason = (how) => {
+    const errs = (disk() && disk().options && disk().options[how] && disk().options[how].errors) || [];
+    return S["osiOpt_" + errs[0]] || S.osiReasonOther;
+  };
+  const windows = () => ((disk() && disk().partitions) || []).filter((p) => p.fstype === "ntfs").sort((x, y) => y.size - x.size)[0] || null;
   if (!flow.how) flow.how = optionOk("whole") ? "whole" : optionOk("free") ? "free" : "";
   const rows = () => {
     const d = disk();
@@ -212,18 +265,46 @@ function createType(params = {}) {
     const free = d ? (d.free || []).reduce((m, g) => Math.max(m, g.size), 0) : 0;
     const out = [
       { id: "how:whole", type: "action", label: S.osiWhole, icon: flow.how === "whole" ? "check" : "storage", section: S.osiHow,
-        enabled: optionOk("whole"), hint: optionOk("whole") ? (win ? S.osiWholeWindows : S.osiWholeNote) : S.osiReasonOther },
+        enabled: optionOk("whole"), hint: optionOk("whole") ? (win ? S.osiWholeWindows : S.osiWholeNote) : optReason("whole") },
       { id: "how:free", type: "action", label: S.osiFree, icon: flow.how === "free" ? "check" : "storage",
-        enabled: optionOk("free"), hint: optionOk("free") ? fmt(S.osiFreeNote, { n: gb(free) }) : S.osiFreeNone },
-      { id: "fs:btrfs", type: "action", label: "btrfs", icon: flow.fs === "btrfs" ? "check" : "folder", section: S.osiFs, hint: S.osiBtrfsNote },
-      { id: "fs:ext4", type: "action", label: "ext4", icon: flow.fs === "ext4" ? "check" : "folder", hint: S.osiExt4Note },
+        enabled: optionOk("free"), hint: optionOk("free") ? fmt(S.osiFreeNote, { n: gb(free) }) : (free ? optReason("free") : S.osiFreeNone) },
     ];
+    if (windows()) {
+      out.push({ id: "how:shrink", type: "action", label: S.osiShrink, icon: flow.how === "shrink" ? "check" : "storage", hint: S.osiShrinkNote });
+    }
+    if (flow.how === "shrink") {
+      const info = flow.shrinkInfo;
+      if (!info) out.push({ id: "shr:wait", type: "info", label: S.osiShrinkCheck, value: "", icon: "clock", section: S.osiShrinkHow });
+      else if (!info.ok) out.push({ id: "shr:fail", type: "info", label: info.message || S.osiShrinkFail, value: "", icon: "warn", section: S.osiShrinkHow });
+      else {
+        const room = Math.max(0, info.resizable - 10 * GIB);
+        const presets = SHRINK_PRESETS.filter((n) => n * GIB <= room && n >= 40);
+        if (!presets.length) out.push({ id: "shr:none", type: "info", label: S.osiShrinkNone, value: "", icon: "warn", section: S.osiShrinkHow });
+        presets.forEach((n, i) => out.push({ id: "shr:" + n, type: "action", label: fmt(S.osiShrinkSize, { n: Math.round(n * GIB / GB) }),
+          icon: flow.shrink === n * GIB ? "check" : "storage", section: i === 0 ? S.osiShrinkHow : undefined }));
+      }
+    }
+    out.push({ id: "fs:btrfs", type: "action", label: "btrfs", icon: flow.fs === "btrfs" ? "check" : "folder", section: S.osiFs, hint: S.osiBtrfsNote });
+    out.push({ id: "fs:ext4", type: "action", label: "ext4", icon: flow.fs === "ext4" ? "check" : "folder", hint: S.osiExt4Note });
     return out;
   };
-  const paint = () => { s.list.setRows(rows()); s.setDisabled("next", !flow.how); };
+  const paint = () => { s.list.setRows(rows()); s.setDisabled("next", !flow.how || (flow.how === "shrink" && !flow.shrink)); };
+  async function loadShrink() {
+    const win = windows();
+    if (!win || flow.shrinkInfo) return;
+    flow.shrinkPart = win.path;
+    flow.shrinkInfo = (await ask("osinstall.shrinkInfo", { partition: win.path })) || { ok: false };
+    if (inst.alive) paint();
+  }
   function pick(row) {
-    if (row.id.startsWith("how:")) { if (!row.enabled) return false; flow.how = row.id.slice(4); }
-    else if (row.id.startsWith("fs:")) flow.fs = row.id.slice(3);
+    if (row.id.startsWith("how:")) {
+      if (row.enabled === false) return false;
+      flow.how = row.id.slice(4);
+      if (flow.how !== "shrink") flow.shrink = 0;
+      else loadShrink();
+    } else if (row.id.startsWith("shr:") && /^\d+$/.test(row.id.slice(4))) {
+      flow.shrink = Number(row.id.slice(4)) * GIB;
+    } else if (row.id.startsWith("fs:")) flow.fs = row.id.slice(3);
     else return false;
     paint();
     return true;
@@ -231,13 +312,14 @@ function createType(params = {}) {
   const inst = screenOf(s);
   s.onCircle = () => prevStep(flow, "osi-type");
   paint();
+  if (flow.how === "shrink") loadShrink();
   return inst;
 }
 
-// ---------------------------------------------------------------- 5 Account
+// ---------------------------------------------------------------- 6 Account
 function createAccount(params = {}) {
   const flow = flowOf(params);
-  const s = stepScreen({ step: 5, title: S.osiAccountTitle, lead: S.osiAccountText, more: S.osiAccountMore, ...CRUMB, handlers: { onPress: (row) => edit(row) } });
+  const s = stepScreen({ step: 6, title: S.osiAccountTitle, lead: S.osiAccountText, more: S.osiAccountMore, ...CRUMB, handlers: { onPress: (row) => edit(row) } });
   navButtons(s, flow, "osi-account");
   let errors = ["username", "password"];
   const rows = () => [
@@ -266,10 +348,10 @@ function createAccount(params = {}) {
   return inst;
 }
 
-// ---------------------------------------------------------------- 6 Summary
+// ---------------------------------------------------------------- 7 Summary
 function createSummary(params = {}) {
   const flow = flowOf(params);
-  const s = stepScreen({ step: 6, title: S.osiSummaryTitle, lead: S.osiSummaryText, more: S.osiSummaryMore, ...CRUMB });
+  const s = stepScreen({ step: 7, title: S.osiSummaryTitle, lead: S.osiSummaryText, more: S.osiSummaryMore, ...CRUMB });
   s.setButtons([
     { id: "back", label: S.setupBack, press: () => prevStep(flow, "osi-summary") },
     { id: "go", label: S.osiInstall, main: true, press: () => start() },
@@ -282,7 +364,8 @@ function createSummary(params = {}) {
     const out = [
       { id: "s-lang", type: "info", label: S.osiLanguageTitle, value: lang ? lang.name : "" },
       { id: "s-disk", type: "info", label: S.osiDiskTitle, value: d ? (d.model || d.path) + " · " + fmt(S.osiGb, { n: gb(d.size) }) : "" },
-      { id: "s-how", type: "info", label: S.osiHow, value: flow.how === "whole" ? S.osiWhole : S.osiFree },
+      { id: "s-how", type: "info", label: S.osiHow, value: flow.how === "whole" ? S.osiWhole : flow.how === "shrink" ? fmt(S.osiShrinkValue, { n: Math.round((flow.shrink || 0) / GB) }) : S.osiFree },
+      { id: "s-region", type: "info", label: S.osiRegionTitle, value: (flow.keyboard || "") + " · " + (flow.timezone || "") },
       { id: "s-fs", type: "info", label: S.osiFs, value: flow.fs + (flow.fs === "btrfs" ? " · " + S.osiSnapshots : "") },
       { id: "s-user", type: "info", label: S.osiUserName, value: flow.username + " @ " + flow.hostname },
       { id: "s-boot", type: "info", label: S.osiBoot, value: ((flow.info || {}).boot === "uefi" ? "UEFI" : "BIOS") + " · GRUB" },
@@ -295,7 +378,7 @@ function createSummary(params = {}) {
   const inst = screenOf(s);
   s.onCircle = () => prevStep(flow, "osi-summary");
   s.list.setLoading();
-  ask("osinstall.plan", { disk: flow.disk, how: flow.how, fs: flow.fs }).then((p) => {
+  ask("osinstall.plan", { disk: flow.disk, how: flow.how, fs: flow.fs, shrink: flow.shrink || 0, shrinkPart: flow.shrinkPart || "" }).then((p) => {
     plan = p || { ok: false, warnings: [], errors: ["disk_missing"] };
     if (!inst.alive) return;
     s.list.setRows(rows());
@@ -309,7 +392,7 @@ function createSummary(params = {}) {
       if (!yes || !isTop(inst)) return;
     }
     const r = await ask("osinstall.start", { choices: { language: flow.language, disk: flow.disk, how: flow.how, fs: flow.fs, username: flow.username,
-      password: flow.password, hostname: flow.hostname, confirmed: true } });
+      password: flow.password, hostname: flow.hostname, keyboard: flow.keyboard, timezone: flow.timezone, shrink: flow.shrink || 0, shrinkPart: flow.shrinkPart || "", confirmed: true } });
     if (!r || r.ok === false) {
       dialog({ title: S.osiFailedTitle, text: (r && r.message) || S.errorGeneric, buttons: [{ id: "ok", label: S.ok }] });
       return;
@@ -375,6 +458,8 @@ function createDone(params = {}) {
 export const screens = [
   { id: "osi-controller", create: createController },
   { id: "osi-language", create: createLanguage },
+  { id: "osi-region", create: createRegion },
+  { id: "osi-zone", create: createZone },
   { id: "osi-network", create: createNetwork },
   { id: "osi-disk", create: createDisk },
   { id: "osi-type", create: createType },
