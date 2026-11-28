@@ -309,6 +309,13 @@ class EngineTests(unittest.TestCase):
             self.assertIsNotNone(i, want)
             self.assertLess(i, mkconfig)
 
+    def test_the_grub_entry_is_named_vorbis_os_before_grub_mkconfig(self):
+        (cfg, _c), _p = self.build("sda", "whole", "btrfs", "uefi")
+        commands = cfg["custom_commands"]
+        named = next((i for i, c in enumerate(commands) if 'GRUB_DISTRIBUTOR="Vorbis OS"' in c), None)
+        self.assertIsNotNone(named)
+        self.assertLess(named, next(i for i, c in enumerate(commands) if c.startswith("grub-mkconfig")))
+
     def test_uefi_links_the_grub_folder_before_grub_mkconfig(self):
         """archinstall puts GRUB in /boot/efi/grub (the EFI partition is the boot partition); the tools use /boot/grub."""
         (cfg, _c), _p = self.build("sda", "whole", "btrfs", "uefi")

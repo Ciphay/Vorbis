@@ -91,6 +91,9 @@ def custom_commands(username: str, btrfs: bool = False, uefi: bool = False) -> l
         "grep -q 'plymouth' /etc/mkinitcpio.conf || sed -i '/^HOOKS=/ s/\\budev\\b/udev plymouth/' /etc/mkinitcpio.conf",
         "mkinitcpio -P",
         "grep -q '^GRUB_SAVEDEFAULT=' /etc/default/grub || echo 'GRUB_SAVEDEFAULT=true' >> /etc/default/grub",
+        # the name in GRUB's menu entries (the os-release of the system is made by vorbis-system's hook and install script)
+        "sed -i 's/^#\\?GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR=\"Vorbis OS\"/' /etc/default/grub",
+        "grep -q '^GRUB_DISTRIBUTOR=' /etc/default/grub || echo 'GRUB_DISTRIBUTOR=\"Vorbis OS\"' >> /etc/default/grub",
     ] + ([
         # archinstall puts GRUB's folder in the boot partition's mount point, and with UEFI that is the EFI partition (/boot/efi): the files are
         # in /boot/efi/grub, while grub-mkconfig, grub-btrfs and os-prober all use /boot/grub. A link makes them one (the kernels stay on the
