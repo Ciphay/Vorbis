@@ -43,7 +43,7 @@ from gi.repository import JavaScriptCore as JSC  # noqa: E402
 
 from .. import log, paths  # noqa: E402
 from ..rpc import page_json  # noqa: E402
-from . import DisplayError, require_gamescope_display  # noqa: E402,F401
+from . import DisplayError, require_display, require_gamescope_display  # noqa: E402,F401
 from .crashwatch import CrashWatch  # noqa: E402
 
 _log = log.get("ui")
@@ -227,7 +227,7 @@ class UiHost:
 
     # ================================================================ Setup
     def start(self) -> None:
-        require_gamescope_display()
+        require_display()
         self._web_dir = os.path.realpath(paths.web_dir())
         self._art_roots = paths.art_roots()
         # Without the page there is never a picture: fail right away (failed start after seconds) instead of

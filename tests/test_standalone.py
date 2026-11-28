@@ -30,6 +30,21 @@ class DisplayAllowedTests(unittest.TestCase):
             self.assertFalse(standalone.installer_mode())
 
 
+class RequireDisplayTests(unittest.TestCase):
+    def test_game_mode_keeps_the_gamescope_check(self):
+        from couch import ui
+        with mock.patch.dict(os.environ, {"COUCH_MODE": "steamos"}, clear=True), \
+                mock.patch.object(ui, "require_gamescope_display", return_value=":0") as check:
+            self.assertEqual(ui.require_display(), ":0")
+        check.assert_called_once()
+
+    def test_installer_refuses_a_desktop(self):
+        from couch import ui
+        with mock.patch.dict(os.environ, {"COUCH_MODE": "osinstall", "DISPLAY": ":0"}, clear=True), \
+                mock.patch("os.path.isdir", return_value=False), self.assertRaises(ui.DisplayError):
+            ui.require_display()
+
+
 class StandInTests(unittest.TestCase):
     def test_display_without_x_answers_like_a_display_without_gamescope(self):
         with mock.patch.dict(os.environ, {"DISPLAY": ":99"}, clear=True):

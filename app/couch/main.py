@@ -524,9 +524,9 @@ def main(argv: list[str] | None = None) -> int:
     _log.info("couch %s starting, pid %d, DISPLAY=%s", VERSION, os.getpid(), os.environ.get("DISPLAY"))
     # Before importing GTK (which already connects to $DISPLAY): the Home runs only
     # in Gamescope and never opens a window on a desktop (SAFETY 13)
-    from .ui import DisplayError, require_display, require_gamescope_display
+    from .ui import DisplayError, require_display
     try:
-        (require_display if standalone.installer_mode() else require_gamescope_display)()
+        require_display()
     except DisplayError as e:
         _log.critical("Start aborted: %s", e)
         return EXIT_NO_DISPLAY

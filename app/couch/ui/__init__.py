@@ -36,17 +36,26 @@ def require_gamescope_display() -> str:
 
 
 def require_display() -> str:
-    """The installer's display: any X server that can be reached, but only where a window is safe (standalone.display_allowed)."""
+    """The check before Home opens a window: in the game mode DISPLAY must be a Gamescope Xwayland (require_gamescope_display); in the
+    installer it is any X server that can be reached, but only where a window is safe (standalone.display_allowed). cage exports DISPLAY
+    before its Xwayland listens, so the installer waits a few seconds for the connection."""
     from .. import standalone
+    if not standalone.installer_mode():
+        return require_gamescope_display()
     if not standalone.display_allowed():
         raise DisplayError("the installer opens a window only in the live system (or on a simulated machine)")
     name = os.environ.get("DISPLAY", "")
     if not name:
         raise DisplayError("DISPLAY isn't set")
+    import time
     from Xlib import display as xdisplay
     from .. import xfix
-    try:
-        xfix.repair(xdisplay.Display(name)).close()
-    except Exception as e:
-        raise DisplayError("no connection to %s: %s" % (name, e)) from None
-    return name
+    deadline, error = time.monotonic() + 20.0, None
+    while time.monotonic() < deadline:
+        try:
+            xfix.repair(xdisplay.Display(name)).close()
+            return name
+        except Exception as e:
+            error = e
+            time.sleep(0.5)
+    raise DisplayError("no connection to %s: %s" % (name, error))
