@@ -288,6 +288,14 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(p["ok"], p)
         return engine.build(self.CHOICES, p, fake_disks()[disk], ["base", "vorbis"]), p
 
+    def test_the_packages_have_servers_to_come_from(self):
+        """The live system has no working mirror list: without custom servers pacstrap cannot download a single package."""
+        (cfg, _creds), _p = self.build("sda", "whole", "ext4", "uefi")
+        servers = [s["url"] for s in cfg["mirror_config"]["custom_servers"]]
+        self.assertGreaterEqual(len(servers), 2)
+        for url in servers:
+            self.assertTrue(url.startswith("https://") and url.endswith("/$repo/os/$arch"), url)
+
     def test_whole_disk_uefi_btrfs(self):
         (cfg, creds), p = self.build("sda", "whole", "btrfs", "uefi")
         dm = cfg["disk_config"]["device_modifications"][0]
@@ -335,6 +343,10 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(any("GRUB_DISABLE_OS_PROBER=false" in c for c in cfg["custom_commands"]))
         self.assertTrue(any("GRUB_DEFAULT=saved" in c for c in cfg["custom_commands"]), "GRUB remembers the last system chosen")
         self.assertIn("systemctl enable vorbis-firstboot.service", cfg["custom_commands"])
+        order = [i for i, c in enumerate(cfg["custom_commands"]) if "plymouth" in c or "mkinitcpio -P" in c or "grub-mkconfig" in c]
+        self.assertEqual(len(order), 3, "hook, initramfs, GRUB menu")
+        self.assertIn("mkinitcpio -P", cfg["custom_commands"])
+        self.assertLess(cfg["custom_commands"].index("mkinitcpio -P"), cfg["custom_commands"].index("grub-mkconfig -o /boot/grub/grub.cfg"))
         self.assertEqual(creds["users"], [{"username": "rafael", "!password": "secret1", "sudo": True}])
         self.assertNotIn("secret1", str(cfg), "the password goes only into the credentials")
 

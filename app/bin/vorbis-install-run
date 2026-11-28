@@ -51,7 +51,9 @@ def request_path(arg: str) -> str:
 def ntfs_info(device: str) -> None:
     if not DEVICE.match(device):
         fail("bad device")
-    done = subprocess.run(["ntfsresize", "--info", "--force", "--no-progress-bar", device], capture_output=True, text=True)
+    # No --force: ntfsresize then refuses a volume that Windows left hibernated (Fast Startup) or marked for a check, and resizing such a
+    # volume would corrupt it. The interface says "shut Windows down completely" when this answers no.
+    done = subprocess.run(["ntfsresize", "--info", "--no-progress-bar", device], capture_output=True, text=True)
     m = re.search(r"You might resize at (\d+) bytes", done.stdout + done.stderr)
     say(json.dumps({"ok": bool(m), "resizable": int(m.group(1)) if m else 0}))
 
@@ -61,8 +63,8 @@ def shrink(info: dict, disk: str) -> None:
     part, new_size = info["partition"], int(info["newSize"])
     if not DEVICE.match(part):
         fail("bad partition")
-    subprocess.run(["ntfsresize", "--force", "--no-action", "--size", str(new_size), part], check=True)
-    subprocess.run(["ntfsresize", "--force", "--size", str(new_size), part], check=True)
+    subprocess.run(["ntfsresize", "--no-action", "--size", str(new_size), part], check=True)
+    subprocess.run(["ntfsresize", "--size", str(new_size), part], check=True)
     number = re.search(r"(\d+)$", part).group(1)
     start = int(open("/sys/class/block/%s/start" % os.path.basename(part)).read()) * 512
     end_mib = (start + new_size + (1 << 20) - 1) // (1 << 20)

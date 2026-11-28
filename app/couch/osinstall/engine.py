@@ -12,6 +12,11 @@ import uuid
 MIB = 1 << 20
 REPO_PATH = "/opt/vorbis-repo"
 REPO_NAME = "vorbis-local"
+# Where the packages come from. The live system has no mirror list of its own that works (reflector is not run), so the configuration names
+# the servers: the Arch geo mirror first (it sends the machine to a close one), then two large mirrors in case it does not answer.
+MIRRORS = ("https://geo.mirror.pkgbuild.com/$repo/os/$arch",
+           "https://mirrors.kernel.org/archlinux/$repo/os/$arch",
+           "https://mirror.rackspace.com/archlinux/$repo/os/$arch")
 
 
 def _size(nbytes: int, sector: int) -> dict:
@@ -81,6 +86,10 @@ def custom_commands(username: str, btrfs: bool = False) -> list[str]:
         "sed -i 's/^#\\?GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub",
         "grep -q '^GRUB_DISABLE_OS_PROBER=false' /etc/default/grub || echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub",
         "sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/; s/^GRUB_DEFAULT=.*/GRUB_DEFAULT=saved/' /etc/default/grub",
+        # the boot screen of Vorbis OS (plymouth, vorbis-plymouth): quiet boot, and the hook in the initramfs right after udev
+        "sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0\"/' /etc/default/grub",
+        "grep -q 'plymouth' /etc/mkinitcpio.conf || sed -i '/^HOOKS=/ s/\\budev\\b/udev plymouth/' /etc/mkinitcpio.conf",
+        "mkinitcpio -P",
         "grep -q '^GRUB_SAVEDEFAULT=' /etc/default/grub || echo 'GRUB_SAVEDEFAULT=true' >> /etc/default/grub",
         "grub-mkconfig -o /boot/grub/grub.cfg",
         "systemctl enable vorbis-firstboot.service",
@@ -104,6 +113,7 @@ def build(choices: dict, plan: dict, disk: dict, packages: list[str]) -> tuple[d
         "swap": {"enabled": True, "algorithm": "zstd"},
         "pacman_config": {"parallel_downloads": 5},
         "mirror_config": {
+            "custom_servers": [{"url": url} for url in MIRRORS],
             "optional_repositories": ["multilib"],
             "custom_repositories": [{"name": REPO_NAME, "url": "file://" + REPO_PATH, "sign_check": "Optional", "sign_option": "TrustAll"}],
         },
