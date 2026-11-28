@@ -235,7 +235,11 @@ class App:
         self.power = Power(self)
 
         self.ui = UiHost(self.gtk, self.rpc, root_size=self.gs.root_size)
+        self.ui.splash_on_home = standalone.installer_mode()
         self.ui.on_realize = self.focus.tag_window
+        attach = getattr(self.focus, "attach_windows", None)
+        if attach:
+            attach(self.ui.set_role_visible)    # a display without Gamescope's layers: the focus maps and unmaps the windows itself
         self.ui.on_first_frame = self._on_first_frame
         self.ui.on_beat = self._on_beat
         self.ui.on_page_failed = self._on_page_failed
@@ -508,8 +512,11 @@ def main(argv: list[str] | None = None) -> int:
         _log.warning("faulthandler cannot be enabled", exc_info=True)
     # Keep the session environment before our own is adjusted
     session_env = paths.session_env()
-    os.environ["GDK_BACKEND"] = "x11"           # under Gamescope we are an X11 client
+    if not standalone.wayland():                # under Gamescope we are an X11 client (the installer in cage is a Wayland client)
+        os.environ["GDK_BACKEND"] = "x11"
     for name in _OWN_ENV_DROP:
+        if name == "WAYLAND_DISPLAY" and standalone.wayland():
+            continue                            # the installer's window is a Wayland window: this is its compositor
         os.environ.pop(name, None)
     for missing in paths.ensure_dirs():
         _log.error("Folder cannot be created: %s", missing)

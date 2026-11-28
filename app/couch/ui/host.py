@@ -210,6 +210,8 @@ class UiHost:
         self.reloads = {role: 0 for role in ROLES}
         self._web_dir = ""
         self._ov: Gtk.Overlay | None = None          # container of the overlay window
+        self.splash_on_home = False                  # the installer: the boot screen on top of Home until its first frame (couch/splash.py)
+        self._splash: Any = None
         self._mini: Gtk.Widget | None = None          # the small web window (frame + WebView) or None
         self._mini_view: WebKit.WebView | None = None
         self._mini_net: WebKit.NetworkSession | None = None
@@ -320,6 +322,9 @@ class UiHost:
             ov.set_child(view)
             win.set_child(ov)
             self._ov = ov
+        elif role == "home" and self.splash_on_home:
+            from . import _splash_overlay
+            win.set_child(_splash_overlay(self, view))
         else:
             win.set_child(view)
         win.connect("realize", self._on_realize, role)
@@ -560,13 +565,14 @@ class UiHost:
         surface = win.get_surface()
         xid = GdkX11.X11Surface.get_xid(surface) if isinstance(surface, GdkX11.X11Surface) else 0
         self._xids[role] = xid
-        if not xid:
+        from .. import standalone
+        if not xid and not standalone.wayland():
             _log.error("%s: no X11 window (GDK_BACKEND=%s)", role, os.environ.get("GDK_BACKEND"))
         # Counts the frames that GTK actually delivers (the page's rAF says nothing about that, 08 5.3)
         win.get_frame_clock().connect("after-paint", self._after_paint, role)
         # realize runs before fading in: the marking is on the server before Gamescope
         # sees the window for the first time (otherwise the overlay flashes up as a normal window).
-        if xid and self.on_realize:
+        if (xid or standalone.wayland()) and self.on_realize:        # a Wayland window has no X id: the focus still marks the role
             try:
                 self.on_realize(role, xid)
             except Exception:
@@ -585,6 +591,27 @@ class UiHost:
             self._frames = {role: 0 for role in ROLES}
             self._frames_since = time.monotonic()
         return out
+
+    def set_role_visible(self, role: str, visible: bool, take_input: bool = True) -> None:
+        """Shows or hides one of the windows. Gamescope does this with the opacity and the input focus of the overlay windows; a display
+        server without its layers (the installer in cage, standalone.StandaloneFocus) maps and unmaps them instead. A window shown without
+        input lets the pointer pass through (an empty input region)."""
+        win = self._windows.get(role)
+        if win is None:
+            return
+        if not visible:
+            win.set_visible(False)
+            return
+        win.set_visible(True)
+        surface = win.get_surface()
+        if surface is not None:
+            try:
+                import cairo
+                surface.set_input_region(None if take_input else cairo.Region())
+            except ImportError:
+                _log.warning("no cairo: a window shown without input still takes the pointer")
+        if take_input:
+            win.present()
 
     def resize(self, width: int | None = None, height: int | None = None) -> None:
         """The root has a new size (TV mode, jump to another connector)."""
@@ -727,9 +754,16 @@ class UiHost:
             self._alive[role] = time.monotonic()
             self._first[role] += 1
             _log.info("first frame: %s (%d.)", role, self._first[role])
+            if role == "home":
+                self._drop_splash()
             if self.on_first_frame:
                 self.on_first_frame(role)
         return {}
+
+    def _drop_splash(self) -> None:
+        splash, self._splash = self._splash, None
+        if splash is not None:
+            splash.set_visible(False)
 
     def _rpc_beat(self, params: dict) -> dict:
         role = self._role_of(params)

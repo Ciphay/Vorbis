@@ -25,44 +25,43 @@ def installer_mode() -> bool:
     return os.environ.get("COUCH_MODE") == "osinstall"
 
 
+def wayland() -> bool:
+    """The installer talks to its compositor (cage) directly, without Xwayland: GDK_BACKEND=wayland in the live session's unit."""
+    return installer_mode() and os.environ.get("GDK_BACKEND") == "wayland"
+
+
 def display_allowed() -> bool:
     return os.path.isdir(LIVE_MARKER) or os.environ.get("COUCH_OSINSTALL_FAKE") == "1"
 
 
 class StandaloneDisplay:
-    """interfaces.Gamescope for a display without Gamescope: there are no Gamescope properties and no game server."""
+    """interfaces.Gamescope for a display without Gamescope: there are no Gamescope properties and no game server. The size comes from
+    the monitor GTK reports, so it is the same on a Wayland and on an X11 display."""
 
     def __init__(self, name: str | None = None):
-        self._name = name or os.environ.get("DISPLAY", "")
+        self._name = name or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY", "")
         self._watchers: list[Callable[[str], None]] = []
-        self._x: Any = None
+        self._monitors: Any = None
         self._attach()
 
     def _attach(self) -> None:
-        """Reads the size of the root window and tells the watchers when it changes (the output was resized)."""
+        """Tells the watchers when the size of the output changes."""
         try:
-            from gi.repository import GLib
-            from Xlib import X, display as xdisplay
-            d = xdisplay.Display(self._name)
-            root = d.screen().root
-            root.change_attributes(event_mask=X.StructureNotifyMask)
-            d.sync()
-            self._x = d
+            from gi.repository import Gdk
+            display = Gdk.Display.get_default()
+            if display is None:
+                return
+            self._monitors = display.get_monitors()
 
-            def readable(*_args: Any) -> bool:
-                changed = False
-                while d.pending_events():
-                    event = d.next_event()
-                    if event.type == X.ConfigureNotify and event.window == root:
-                        changed = True
-                if changed:
-                    for fn in list(self._watchers):
-                        fn("size")
-                return True
-            GLib.io_add_watch(d.fileno(), GLib.PRIORITY_DEFAULT, GLib.IOCondition.IN, readable)
+            def changed(*_args: Any) -> None:
+                for fn in list(self._watchers):
+                    fn("size")
+            self._monitors.connect("items-changed", changed)
+            for i in range(self._monitors.get_n_items()):
+                self._monitors.get_item(i).connect("notify::geometry", changed)
         except Exception:
-            _log.exception("no X connection to %s", self._name)
-            self._x = None
+            _log.exception("no display to watch")
+            self._monitors = None
 
     def get(self, name: str, window: int | None = None, server: int = 0) -> list[int] | None:
         return None
@@ -83,8 +82,8 @@ class StandaloneDisplay:
         return []
 
     def root_size(self) -> tuple[int, int]:
-        if self._x is not None:
-            geometry = self._x.screen().root.get_geometry()
+        if self._monitors is not None and self._monitors.get_n_items():
+            geometry = self._monitors.get_item(0).get_geometry()
             return geometry.width, geometry.height
         return 1920, 1080
 
@@ -102,15 +101,29 @@ class StandaloneDisplay:
 
 
 class StandaloneFocus:
-    """interfaces.FocusManager: Home is the only app; what is asked is remembered and reported, nothing is written anywhere."""
+    """interfaces.FocusManager without Gamescope's layers. Home is the only app. The overlay and the notification window are transparent
+    windows the size of the screen: Gamescope keeps them invisible and without input through window properties, but on a plain display
+    server they would sit on top of Home and take the keyboard and the pointer. So they stay unmapped, and are mapped only while they are
+    in use (the overlay when its mode is not "hidden", with input only when "active"; the notification window never with input)."""
 
     def __init__(self) -> None:
         self.foreground: int | None = None
         self.overlay_mode = "hidden"
         self._observers: list[Callable[[], None]] = []
+        self._show: Callable[[str, bool, bool], None] | None = None
+
+    def attach_windows(self, show: Callable[[str, bool, bool], None]) -> None:
+        """show(role, visible, take_input) maps or unmaps a window of Home (UiHost.set_role_visible)."""
+        self._show = show
+
+    def _window(self, role: str, visible: bool, take_input: bool = True) -> None:
+        if self._show is not None:
+            self._show(role, visible, take_input)
 
     def tag_window(self, role: str, xid: int) -> None:
-        pass
+        if role in ("overlay", "toast") and self._show is not None:
+            from gi.repository import GLib
+            GLib.idle_add(lambda: self._window(role, False) or False)      # after the first map: the page has started by then
 
     def start(self) -> None:
         pass
@@ -121,10 +134,13 @@ class StandaloneFocus:
 
     def overlay(self, mode: str) -> None:
         self.overlay_mode = mode
+        self._window("overlay", mode != "hidden", mode == "active")
         self._changed()
 
     def toast_visible(self, on: bool) -> None:
-        pass
+        self._window("toast", bool(on), False)
+        if on:
+            self._window("home", True)              # the notification must not keep the keyboard from Home
 
     def apply_session_defaults(self) -> None:
         pass

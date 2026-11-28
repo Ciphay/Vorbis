@@ -114,6 +114,8 @@ async function startHome() {
   // The system installer (ISO live session): its screens instead of the Home flows
   const installer = !!(store.state.osinstall && store.state.osinstall.active && router.known("osi-language"));
   if (installer) {
+    // Also operated with the mouse (nothing is paired yet): the pointer shows, unlike in the console
+    document.documentElement.classList.add("is-installer");
     router.replace("osi-controller", {});
   }
   else if (store.state.setup && store.state.setup.due && router.known("setup-welcome")) router.go("setup-welcome", { auto: true });

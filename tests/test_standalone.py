@@ -7,6 +7,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
 
 from couch import HOME_APPID, standalone  # noqa: E402
+from couch import splash  # noqa: E402
 from couch.launch.spec import LaunchError  # noqa: E402
 
 
@@ -63,11 +64,50 @@ class StandInTests(unittest.TestCase):
         focus.set_foreground(None)
         self.assertEqual(seen, [(None, "active"), (None, "active")])
 
+    def test_overlay_is_mapped_only_while_it_is_used(self):
+        calls = []
+        focus = standalone.StandaloneFocus()
+        focus.attach_windows(lambda role, visible, take_input: calls.append((role, visible, take_input)))
+        focus.overlay("active")
+        focus.overlay("passive")
+        focus.overlay("hidden")
+        self.assertEqual(calls, [("overlay", True, True), ("overlay", True, False), ("overlay", False, False)])
+
+    def test_the_notification_window_never_takes_input_and_leaves_home_the_keyboard(self):
+        calls = []
+        focus = standalone.StandaloneFocus()
+        focus.attach_windows(lambda role, visible, take_input: calls.append((role, visible, take_input)))
+        focus.toast_visible(True)
+        self.assertEqual(calls, [("toast", True, False), ("home", True, True)])
+        calls.clear()
+        focus.toast_visible(False)
+        self.assertEqual(calls, [("toast", False, False)])
+
     def test_no_app_starts(self):
         apps = standalone.NoApps()
         self.assertEqual(apps.running(), [])
         with self.assertRaises(LaunchError):
             apps.launch(object())
+
+
+class SplashTests(unittest.TestCase):
+    def test_layout_matches_the_plymouth_theme(self):
+        spot = splash.layout(1920, 1080, (1000, 300))
+        self.assertEqual(spot["scale"], 1.0)
+        self.assertEqual(spot["logo"], (460.0, 390.0))
+        self.assertEqual(spot["bar"], (720.0, 390.0 + 300 + splash.BAR_GAP))
+
+    def test_layout_scales_to_the_smaller_side(self):
+        spot = splash.layout(3840, 1080, (1000, 300))
+        self.assertEqual(spot["scale"], 1.0)
+        spot = splash.layout(960, 540, (1000, 300))
+        self.assertEqual(spot["scale"], 0.5)
+
+    def test_the_bar_repeats_every_1400_ms(self):
+        self.assertEqual(splash.frame_index(0.0), 0)
+        self.assertEqual(splash.frame_index(0.02), 1)
+        self.assertEqual(splash.frame_index(1.4), 0)
+        self.assertEqual(splash.frame_index(1.399), splash.FRAMES - 1)
 
 
 if __name__ == "__main__":
