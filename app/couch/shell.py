@@ -25,7 +25,7 @@ from concurrent.futures import Future
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from . import HOME_APPID, lifecycle, log, oskdirect, paths, system
+from . import HOME_APPID, lifecycle, log, oskdirect, paths, standalone, system
 from .launch import build_spec
 from .launch.prefix import TEXT_ADOPT_HINT, AdoptCancelled, AdoptionRequired, size_text
 from .launch.spec import LaunchError, LaunchSpec, apply_pad_keys
@@ -1153,6 +1153,8 @@ class Shell:
                 self._apply()
 
     def on_ps(self, kind: str, progress: float = 0.0) -> None:
+        if standalone.installer_mode():
+            return          # the system is being installed: no Control Center, no power menu, no screenshots; the installer has its own screens
         if kind in ("short", "long") and self.ending:
             # The panel "The console is shutting down …" blocks input: PS would otherwise close the
             # Control Center together with the panel or lead the Home underneath back (it became operable)

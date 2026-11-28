@@ -104,7 +104,9 @@ class StandaloneFocus:
     """interfaces.FocusManager without Gamescope's layers. Home is the only app. The overlay and the notification window are transparent
     windows the size of the screen: Gamescope keeps them invisible and without input through window properties, but on a plain display
     server they would sit on top of Home and take the keyboard and the pointer. So they stay unmapped, and are mapped only while they are
-    in use (the overlay when its mode is not "hidden", with input only when "active"; the notification window never with input)."""
+    in use. The overlay takes all the input whenever it is shown: Gamescope's "passive" mode means "the app in front keeps the input", but
+    here there is no app beneath it, and the on-screen keyboard (passive in the installer) needs the pointer and the physical keyboard.
+    The notification window never takes input."""
 
     def __init__(self) -> None:
         self.foreground: int | None = None
@@ -137,7 +139,7 @@ class StandaloneFocus:
 
     def overlay(self, mode: str) -> None:
         self.overlay_mode = mode
-        self._window("overlay", mode != "hidden", mode == "active")
+        self._window("overlay", mode != "hidden", True)
         self._changed()
 
     def toast_visible(self, on: bool) -> None:

@@ -290,6 +290,31 @@ export function createOsk(params, api) {
     }
   }
 
+  // The physical keyboard types into the field (the pad needs the keys on the screen, a keyboard does not): letters, digits and symbols are
+  // typed as they are, Backspace deletes, and once something was typed, Enter is "Done". The arrow keys and the mouse give the keys on the
+  // screen back to Enter. Captured before main.js turns the keys into pad buttons (q, e, o, p ... would otherwise be buttons, not letters).
+  let typedByKeyboard = false;
+  function physicalKey(e) {
+    if (!el.isConnected) { window.removeEventListener("keydown", physicalKey, true); return; }
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key.length === 1) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      typedByKeyboard = true;
+      type(e.key);
+    } else if (e.key === "Backspace") {
+      e.preventDefault(); e.stopImmediatePropagation();
+      typedByKeyboard = true;
+      backspace(); hit("backspace");
+    } else if (e.key === "Enter" && typedByKeyboard) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      hit("done"); done();
+    } else if (e.key.startsWith("Arrow") || e.key === "Tab") {
+      typedByKeyboard = false;
+    }
+  }
+  window.addEventListener("keydown", physicalKey, true);
+  el.addEventListener("pointerdown", () => { typedByKeyboard = false; });
+
   build();
   paintField();
   // Start on "g": middle of the keyboard, short paths in all directions

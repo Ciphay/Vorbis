@@ -71,7 +71,7 @@ class StandInTests(unittest.TestCase):
         focus.overlay("active")
         focus.overlay("passive")
         focus.overlay("hidden")
-        self.assertEqual(calls, [("overlay", True, True), ("overlay", True, False), ("overlay", False, False)])
+        self.assertEqual(calls, [("overlay", True, True), ("overlay", True, True), ("overlay", False, True)])
 
     def test_the_notification_window_never_takes_input_and_leaves_home_the_keyboard(self):
         calls = []
@@ -92,6 +92,28 @@ class StandInTests(unittest.TestCase):
 
 def public(cls):
     return {n for n in dir(cls) if not n.startswith("_") and callable(getattr(cls, n))}
+
+
+class NoControlCenterTests(unittest.TestCase):
+    """The installer has no Control Center, no power menu and no screenshots: every PS event is ignored in installer mode."""
+
+    def _on_ps(self, mode, kind):
+        import types
+        from couch import shell
+        calls = []
+        fake = types.SimpleNamespace(ending=False, rpc=types.SimpleNamespace(emit=lambda *a, **k: calls.append(("emit",) + a)),
+                                     _ps_short=lambda: calls.append("short"), _ps_long=lambda: calls.append("long"),
+                                     _ps_options=lambda p: calls.append("options"), capture=lambda k: calls.append("capture"))
+        with mock.patch.dict(os.environ, {"COUCH_MODE": mode}, clear=True):
+            shell.Shell.on_ps(fake, kind)
+        return calls
+
+    def test_nothing_happens_in_the_installer(self):
+        for kind in ("short", "long", "options", "create"):
+            self.assertEqual(self._on_ps("osinstall", kind), [], kind)
+
+    def test_the_console_still_opens_it(self):
+        self.assertIn("short", self._on_ps("steamos", "short"))
 
 
 class ParityTests(unittest.TestCase):
