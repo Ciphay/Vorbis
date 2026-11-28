@@ -395,11 +395,19 @@ NEVER_MUTED = {"app:discord"}
 FOREIGN = 0                      # key in bg_muted for the streams that belong to no app the console started (a Flatpak under its sandbox, a stray process)
 
 
+def windowed() -> bool:
+    """Running as a window on a desktop session (tools/run-window sets COUCH_WINDOWED=1), not as the game mode session. Then the sound of
+    the desktop's own apps (browser, music player) is not ours: only the apps the console started are ever silenced."""
+    return os.environ.get("COUCH_WINDOWED") == "1"
+
+
 def _mute_foreign(wiring: Any, audio: Any, p: Any, app: Any, front: set, live: set) -> None:
     """Sound that comes from no app the console knows is silent as well while something else is in front: nothing is heard from a window
     that is not visible. Which stream is whose is known by the process number; a Flatpak app under its sandbox does not match any, so such
     streams only go silent while the app in front has a stream of its own that was recognised (otherwise the front app could be taken for
-    a stranger), or while the Home is in front."""
+    a stranger), or while the Home is in front. Not at all in a window on a desktop (windowed()): there a stranger is the desktop's own app."""
+    if windowed():
+        return
     try:
         streams = list(audio.state(fresh=True).get("app_streams") or [])
     except Exception:  # noqa: BLE001

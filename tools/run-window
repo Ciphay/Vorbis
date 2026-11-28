@@ -4,4 +4,6 @@
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 root="$(dirname "$here")"
 unset COUCH_TEST_ROOT COUCH_TEST COUCH_AURELIA_CMD COUCH_LOG_STDERR
+# A window on a desktop session: the sound of the desktop's own apps is not the console's to touch (see wiring_settings._mute_foreign)
+export COUCH_WINDOWED=1
 exec "$root/tools/gamescope/gamescope" --backend=sdl -W 1280 -H 720 --xwayland-count 2 -e --fade-out-duration 250 -- env GDK_BACKEND=x11 "$root/app/couch-home"

@@ -83,6 +83,41 @@ class BackgroundMuteTests(unittest.TestCase):
         self.assertEqual(audio.muted, [])
 
 
+class ForeignAudio(Audio):
+    """Adds a stream that belongs to no app the console started (the desktop's browser)."""
+    def __init__(self):
+        super().__init__()
+        self.stranger_muted = []
+
+    def state(self, fresh=False):
+        return {"app_streams": [{"serial": "900", "pid": 7194, "pids": [7194], "mute": "900" in self.stranger_muted}]}
+
+    def mute_streams_by_serial(self, serials):
+        self.stranger_muted += list(serials)
+        return list(serials)
+
+    def unmute_streams(self, serials):
+        self.stranger_muted = [m for m in self.stranger_muted if m not in serials]
+        super().unmute_streams(serials)
+
+
+class ForeignSoundTests(unittest.TestCase):
+    def tearDown(self):
+        os.environ.pop("COUCH_WINDOWED", None)
+
+    def test_in_the_game_mode_session_a_stranger_is_silenced_while_the_home_is_in_front(self):
+        audio = ForeignAudio()
+        run(front=None, audio=audio)
+        self.assertEqual(audio.stranger_muted, ["900"])
+
+    def test_in_a_window_on_a_desktop_the_desktops_own_apps_are_left_alone(self):
+        os.environ["COUCH_WINDOWED"] = "1"
+        audio = ForeignAudio()
+        run(front=None, audio=audio)
+        self.assertEqual(audio.stranger_muted, [], "the browser of the desktop is not touched")
+        self.assertEqual(sorted(audio.muted), ["s100", "s200"], "the apps the console started are still silenced")
+
+
 if __name__ == "__main__":
     unittest.main()
 

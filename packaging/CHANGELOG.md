@@ -26,4 +26,6 @@ Erste Fassung von Vorbis OS: ein Konsolen-Startbildschirm für den Spielmodus vo
   Installation einstellbar). Die Liste zeigt Namen und Größe; fehlt der Name im Store, kommt er aus den Daten des DLC selbst.
 - **Downloads wie bei Steam:** Größe und Geschwindigkeit zeigen, was wirklich übers Netz geht (komprimiert), nicht die Größe auf der Platte.
   Der Aurelia lädt die Sprache des Kontos (nicht nur Englisch) und setzt einen unterbrochenen Download fort, ohne alle Dateien erneut zu prüfen.
+- **Ton von außen bleibt in Ruhe:** In einem Fenster auf dem Desktop (`tools/run-window`) schaltet die Konsole nur noch Apps stumm, die sie
+  selbst gestartet hat, nicht den Browser oder Player des Desktops. In der Spielmodus-Sitzung gilt die Regel wie bisher.
 - **Eingabe aus der Szene:** Wer das Pad liest (Home, Overlay, App, Maus), wird aus Szene und Overlay berechnet.
