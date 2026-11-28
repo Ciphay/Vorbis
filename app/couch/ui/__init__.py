@@ -19,10 +19,6 @@ def require_gamescope_display() -> str:
     name = os.environ.get("DISPLAY", "")
     if not name:
         raise DisplayError("DISPLAY isn't set")
-    # The installer of the live system (no desktop, no overlays, no app switching) runs on the X server of cage when the machine has no
-    # GPU that Gamescope's DRM backend takes (a virtual machine): the live unit sets both variables, nothing else does
-    if os.environ.get("COUCH_MODE") == "osinstall" and os.environ.get("COUCH_DISPLAY") == "cage":
-        return name
     from Xlib import X, display as xdisplay
     from .. import xfix
     try:

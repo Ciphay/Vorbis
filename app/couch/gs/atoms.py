@@ -90,10 +90,6 @@ def connect(display_name: str | None = None, game_display: str | None = None) ->
     name0 = display_name or os.environ.get("DISPLAY") or ""
     if not name0:
         raise GamescopeError("DISPLAY isn't set.")
-    if os.environ.get("COUCH_MODE") == "osinstall" and os.environ.get("COUCH_DISPLAY") == "cage":
-        # the installer on the X server of cage (see ui.require_gamescope_display): no layers, no overlays, nothing to control
-        from ..ui.fakes import FakeGamescope
-        return FakeGamescope(use_x=True)
     name1 = game_display or os.environ.get("STEAM_GAME_DISPLAY_0") or ""
     if not name1:
         name1 = find_game_display(name0) or ""
