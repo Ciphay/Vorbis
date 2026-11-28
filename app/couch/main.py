@@ -514,6 +514,10 @@ def main(argv: list[str] | None = None) -> int:
     session_env = paths.session_env()
     if not standalone.wayland():                # under Gamescope we are an X11 client (the installer in cage is a Wayland client)
         os.environ["GDK_BACKEND"] = "x11"
+    # A console interface driven by the pad has no screen reader to talk to. Without this GTK connects to the accessibility bus, and where that
+    # one does not answer (the KDE session of the installed system) GLib aborts the whole process: "Connection: failed to receive credentials".
+    os.environ.setdefault("GTK_A11Y", "none")
+    os.environ.setdefault("NO_AT_BRIDGE", "1")
     for name in _OWN_ENV_DROP:
         if name == "WAYLAND_DISPLAY" and standalone.wayland():
             continue                            # the installer's window is a Wayland window: this is its compositor

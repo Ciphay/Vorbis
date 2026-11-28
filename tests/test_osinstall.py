@@ -160,6 +160,17 @@ class AccountTests(unittest.TestCase):
 
 
 class RunTests(unittest.TestCase):
+    def test_a_step_that_comes_back_makes_the_later_ones_wait_again(self):
+        """archinstall installs the packages twice (the base, then the long list): the second time the progress goes back to "packages"."""
+        run = runner.Run({}, lambda p: None, lambda ok, err: None, fake=True)
+        run._set("bootloader", 0)
+        states = {i["id"]: i["state"] for i in run.items}
+        self.assertEqual((states["packages"], states["bootloader"], states["finish"]), ("done", "running", "waiting"))
+        run._set("packages", 10)
+        states = {i["id"]: i["state"] for i in run.items}
+        self.assertEqual((states["format"], states["packages"], states["configure"], states["bootloader"]),
+                         ("done", "running", "waiting", "waiting"))
+
     def test_simulated_run_goes_through_every_step(self):
         os.environ["COUCH_OSINSTALL_FAKE_SPEED"] = "1000"
         events, ended = [], threading.Event()
@@ -287,6 +298,25 @@ class EngineTests(unittest.TestCase):
         p = plan.make_plan(fake_disks()[disk], how, fs, boot, **kw)
         self.assertTrue(p["ok"], p)
         return engine.build(self.CHOICES, p, fake_disks()[disk], ["base", "vorbis"]), p
+
+    def test_uefi_links_the_grub_folder_before_grub_mkconfig(self):
+        """archinstall puts GRUB in /boot/efi/grub (the EFI partition is the boot partition); the tools use /boot/grub."""
+        (cfg, _c), _p = self.build("sda", "whole", "btrfs", "uefi")
+        commands = cfg["custom_commands"]
+        link = next(i for i, c in enumerate(commands) if "ln -s efi/grub /boot/grub" in c)
+        mkconfig = next(i for i, c in enumerate(commands) if c.startswith("grub-mkconfig"))
+        self.assertLess(link, mkconfig)
+
+    def test_uefi_leaves_a_loader_on_the_fallback_path_without_replacing_one(self):
+        (cfg, _c), _p = self.build("sda", "whole", "btrfs", "uefi")
+        cmd = next(c for c in cfg["custom_commands"] if "EFI/BOOT/BOOTX64.EFI" in c)
+        self.assertTrue(cmd.startswith("[ -e /boot/efi/EFI/BOOT/BOOTX64.EFI ] ||"), "only when there is none (a dual boot shares the partition)")
+        (cfg, _c), _p = self.build("sda", "whole", "ext4", "bios")
+        self.assertFalse(any("BOOTX64.EFI" in c for c in cfg["custom_commands"]))
+
+    def test_bios_has_a_real_boot_folder_and_no_link(self):
+        (cfg, _c), _p = self.build("sda", "whole", "ext4", "bios")
+        self.assertFalse(any("ln -s efi/grub" in c for c in cfg["custom_commands"]))
 
     def test_the_packages_have_servers_to_come_from(self):
         """The live system has no working mirror list: without custom servers pacstrap cannot download a single package."""

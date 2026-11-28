@@ -78,7 +78,7 @@ def snapshot_commands() -> list[str]:
     ]
 
 
-def custom_commands(username: str, btrfs: bool = False) -> list[str]:
+def custom_commands(username: str, btrfs: bool = False, uefi: bool = False) -> list[str]:
     """Run inside the installed system at the end: the game mode session for this user, snapshots on btrfs, GRUB that looks for the other
     systems, the first-start service."""
     return (snapshot_commands() if btrfs else []) + [
@@ -91,6 +91,15 @@ def custom_commands(username: str, btrfs: bool = False) -> list[str]:
         "grep -q 'plymouth' /etc/mkinitcpio.conf || sed -i '/^HOOKS=/ s/\\budev\\b/udev plymouth/' /etc/mkinitcpio.conf",
         "mkinitcpio -P",
         "grep -q '^GRUB_SAVEDEFAULT=' /etc/default/grub || echo 'GRUB_SAVEDEFAULT=true' >> /etc/default/grub",
+    ] + ([
+        # archinstall puts GRUB's folder in the boot partition's mount point, and with UEFI that is the EFI partition (/boot/efi): the files are
+        # in /boot/efi/grub, while grub-mkconfig, grub-btrfs and os-prober all use /boot/grub. A link makes them one (the kernels stay on the
+        # btrfs root, with the snapshots; with BIOS /boot is a partition of its own and the folder is really there).
+        "[ -e /boot/grub ] || ln -s efi/grub /boot/grub",
+        # Many PCs lose or ignore the boot entries stored in the firmware (and a reinstall leaves stale ones): the fallback path is the one every
+        # firmware tries last. Never over another system's file there (a dual boot shares this partition).
+        "[ -e /boot/efi/EFI/BOOT/BOOTX64.EFI ] || install -Dm644 /boot/efi/EFI/GRUB/grubx64.efi /boot/efi/EFI/BOOT/BOOTX64.EFI",
+    ] if uefi else []) + [
         "grub-mkconfig -o /boot/grub/grub.cfg",
         "systemctl enable vorbis-firstboot.service",
     ]
@@ -119,7 +128,7 @@ def build(choices: dict, plan: dict, disk: dict, packages: list[str]) -> tuple[d
         },
         "packages": list(packages),
         "services": ["sddm.service", "bluetooth.service"],
-        "custom_commands": custom_commands(choices["username"], plan["fs"] == "btrfs"),
+        "custom_commands": custom_commands(choices["username"], plan["fs"] == "btrfs", plan.get("boot") == "uefi"),
     }
     creds = {"users": [{"username": choices["username"], "!password": choices["password"], "sudo": True}]}
     return config, creds

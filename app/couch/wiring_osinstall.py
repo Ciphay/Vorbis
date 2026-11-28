@@ -176,7 +176,8 @@ class OsInstallPart:
             request = ""
             if not self.fake:
                 request = runner.write_request(config, creds, {"disk": plan["disk"], "shrink": plan.get("shrink"),
-                                                               "repo": engine.REPO_PATH, "packages": len(packages)},
+                                                               "repo": engine.REPO_PATH, "packages": len(packages),
+                                                               "wipe": plan["how"] == "whole"},
                                                folder=os.environ.get("COUCH_OSINSTALL_RUNDIR") or runner.FOLDER)
             choices = {"language": lang[0], "locale": lang[2], "keyboard": keymap, "timezone": zone, "gpus": gpus, "plan": plan}
             self.run = runner.Run(choices, lambda p: self.app.rpc.emit("osinstall.progress", p), self._finished, self.fake, request)
