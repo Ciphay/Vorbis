@@ -275,11 +275,16 @@ async function askLeave(flow, alive) {
 }
 // Settings › Network (Wi-Fi), with the sections on the left as in the settings
 export async function openNetwork(id) {
+  // In the installer the page stands alone: the areas of the settings (updates, games ...) do not exist there
+  const installer = !!(store.state.osinstall && store.state.osinstall.active);
   let categories = [];
-  try { categories = ((await call("settings.categories")) || {}).categories || []; } catch (e) { categories = []; }
+  if (!installer) {
+    try { categories = ((await call("settings.categories")) || {}).categories || []; } catch (e) { categories = []; }
+  }
   router.go("settings-page", {
     id, title: id === "network.wifi" ? S.setupWifiPage : S.setupNetworkPage,
-    crumb: id === "network.wifi" ? S.setupCrumbNetwork : S.setupCrumbSettings, context: { categories, selected: "network" },
+    crumb: id === "network.wifi" ? S.setupCrumbNetwork : S.setupCrumbSettings,
+    context: installer ? null : { categories, selected: "network" },
   });
 }
 const failDialog = (result) => dialog({ title: S.setupFailedTitle, text: (result && result.message) || S.errorGeneric, buttons: [{ id: "ok", label: S.ok }] });

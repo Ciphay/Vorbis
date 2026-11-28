@@ -109,6 +109,9 @@ class StandaloneFocus:
     def __init__(self) -> None:
         self.foreground: int | None = None
         self.overlay_mode = "hidden"
+        self.pending: tuple = ()
+        self.hide_windows: Callable[[int], tuple] | None = None        # set by Home like on the real one: there is nothing to hide here
+        self.on_launcher: Callable[[int, bool], None] | None = None
         self._observers: list[Callable[[], None]] = []
         self._show: Callable[[str, bool, bool], None] | None = None
 
@@ -154,6 +157,26 @@ class StandaloneFocus:
     def set_hdr(self, on: bool) -> None:
         pass
 
+    def set_pending(self, app_ids: tuple) -> None:
+        self.pending = tuple(app_ids)
+
+    # The blur behind the overlay is an effect of Gamescope's compositor: here there is none, so these only have to exist.
+    def fade_blur(self, ms: int = 180) -> None:
+        pass
+
+    def refresh_blur(self) -> None:
+        pass
+
+    # No app is ever started, so there is no launcher, no game window and nothing to wait for.
+    def waits_for_game(self, app_id: int) -> bool:
+        return False
+
+    def game_window_pids(self, app_id: int) -> list[int]:
+        return []
+
+    def game_seen(self, app_id: int) -> bool | None:
+        return None
+
     def _changed(self) -> None:
         for fn in list(self._observers):
             fn()
@@ -191,6 +214,9 @@ class NoApps:
 
     def shutdown(self) -> None:
         pass
+
+    def adopt(self) -> list[Any]:
+        return []                                   # no app of an earlier Home is running while the system is being installed
 
     def on_change(self, fn: Callable[[Any, str], None]) -> None:
         self._observers.append(fn)

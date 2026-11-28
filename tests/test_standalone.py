@@ -90,6 +90,30 @@ class StandInTests(unittest.TestCase):
             apps.launch(object())
 
 
+def public(cls):
+    return {n for n in dir(cls) if not n.startswith("_") and callable(getattr(cls, n))}
+
+
+class ParityTests(unittest.TestCase):
+    """The installer's stand-ins must answer everything Home asks of the real services: a missing method (fade_blur once was) is an
+    AttributeError in the middle of closing the on-screen keyboard, and the screen is stuck behind it."""
+
+    def test_focus_has_every_public_method_of_the_real_focus_manager(self):
+        try:
+            from couch.gs.focus import FocusManager
+        except ImportError:
+            self.skipTest("no GLib here")
+        self.assertEqual(sorted(public(FocusManager) - public(standalone.StandaloneFocus)), [])
+
+    def test_display_has_every_method_of_the_gamescope_interface(self):
+        from couch import interfaces
+        self.assertEqual(sorted(public(interfaces.Gamescope) - public(standalone.StandaloneDisplay)), [])
+
+    def test_apps_have_every_method_of_the_app_manager_interface(self):
+        from couch import interfaces
+        self.assertEqual(sorted(public(interfaces.AppManager) - public(standalone.NoApps)), [])
+
+
 class SplashTests(unittest.TestCase):
     def test_layout_matches_the_plymouth_theme(self):
         spot = splash.layout(1920, 1080, (1000, 300))

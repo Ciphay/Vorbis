@@ -231,9 +231,10 @@ class GioBluez:
         """Start discovery. It runs until stop_discovery arrives or our bus connection ends."""
         from gi.repository import GLib
         try:
-            # Classic Bluetooth only: the DualSense is not an LE device, and LE beacons would otherwise fill the list.
+            # Classic and LE: a DualSense is classic, but Xbox, 8BitDo and other pads advertise over LE. LE beacons do not fill the list:
+            # only devices BlueZ gives the "input-gaming" icon (class of device or appearance) are shown (parse_objects, is_gamepad).
             self._call(adapter_path, "org.bluez.Adapter1", "SetDiscoveryFilter",
-                       GLib.Variant("(a{sv})", ({"Transport": GLib.Variant("s", "bredr")},)))
+                       GLib.Variant("(a{sv})", ({"Transport": GLib.Variant("s", "auto")},)))
             self._call(adapter_path, "org.bluez.Adapter1", "StartDiscovery")
         except GLib.Error as e:
             if "InProgress" in (e.message or ""):

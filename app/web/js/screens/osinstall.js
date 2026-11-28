@@ -64,10 +64,9 @@ const navButtons = (s, flow, from, { next = true, back = true, label = S.setupNe
 };
 
 // ---------------------------------------------------------------- 0 Controller
-async function openSettingsPage(id, title) {
-  let categories = [];
-  try { categories = ((await call("settings.categories")) || {}).categories || []; } catch (e) { categories = []; }
-  router.go("settings-page", { id, title, crumb: S.osiName, context: { categories, selected: "accessories" } });
+function openSettingsPage(id, title) {
+  // The page stands alone (one column): the areas of the settings (updates, games ...) do not exist in the installer
+  router.go("settings-page", { id, title, crumb: S.osiName, context: null });
 }
 function createController(params = {}) {
   const flow = flowOf(params);
