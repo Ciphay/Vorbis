@@ -163,5 +163,51 @@ class RunTests(unittest.TestCase):
         self.assertIn("not connected", result[0][1])
 
 
+class CarryTests(unittest.TestCase):
+    def make(self, root):
+        for rel, text in {"etc/NetworkManager/system-connections/Home.nmconnection": "[wifi-security]\npsk=secret\n",
+                          "etc/NetworkManager/system-connections/notes.txt": "not a connection",
+                          "var/lib/bluetooth/AA:BB:CC:DD:EE:FF/settings": "[General]\n",
+                          "var/lib/bluetooth/AA:BB:CC:DD:EE:FF/11:22:33:44:55:66/info": "[LinkKey]\nKey=00\n"}.items():
+            path = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as fh:
+                fh.write(text)
+
+    def test_connections_and_pairings_are_carried_with_private_permissions(self):
+        from couch.osinstall import carry
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            self.make(a)
+            self.assertEqual(carry.carry_over(a, b), {"network": 1, "bluetooth": 2})
+            conn = os.path.join(b, "etc/NetworkManager/system-connections/Home.nmconnection")
+            self.assertEqual(oct(os.stat(conn).st_mode & 0o777), "0o600")
+            self.assertFalse(os.path.exists(os.path.join(b, "etc/NetworkManager/system-connections/notes.txt")))
+            self.assertTrue(os.path.isfile(os.path.join(b, "var/lib/bluetooth/AA:BB:CC:DD:EE:FF/11:22:33:44:55:66/info")))
+
+    def test_links_are_never_followed(self):
+        from couch.osinstall import carry
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b, tempfile.TemporaryDirectory() as outside:
+            self.make(a)
+            with open(os.path.join(outside, "x.nmconnection"), "w") as fh:
+                fh.write("secret of someone else")
+            os.symlink(os.path.join(outside, "x.nmconnection"), os.path.join(a, "etc/NetworkManager/system-connections/link.nmconnection"))
+            os.symlink(outside, os.path.join(a, "var/lib/bluetooth/sneaky"))
+            got = carry.carry_over(a, b)
+            self.assertEqual(got["network"], 1)
+            self.assertFalse(os.path.exists(os.path.join(b, "etc/NetworkManager/system-connections/link.nmconnection")))
+            self.assertFalse(os.path.exists(os.path.join(b, "var/lib/bluetooth/sneaky")))
+
+    def test_nothing_to_carry(self):
+        from couch.osinstall import carry
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            self.assertEqual(carry.carry_over(a, b), {"network": 0, "bluetooth": 0})
+
+    def test_bluetooth_adapter_detection(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertFalse(hardware.bluetooth_present(root))
+            os.makedirs(os.path.join(root, "sys/class/bluetooth/hci0"))
+            self.assertTrue(hardware.bluetooth_present(root))
+
+
 if __name__ == "__main__":
     unittest.main()

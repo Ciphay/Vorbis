@@ -32,4 +32,8 @@ Erste Fassung von Vorbis OS: ein Konsolen-Startbildschirm für den Spielmodus vo
 - **Installer für Vorbis OS:** Neue Bildschirme (`osi-*`) und ein Teil `wiring_osinstall` für den Systeminstaller der Distribution: Sprache, Netzwerk,
   Datenträger (auch neben Windows), btrfs oder ext4, Konto, Zusammenfassung, Fortschritt. Er startet nur im Installer-Modus (`COUCH_MODE=osinstall`);
   `tools/run-installer` zeigt ihn auf einem simulierten Rechner. Die Anbindung an archinstall fehlt noch.
+- **Maus und Tastatur:** Home, Overlay und Installer lassen sich jetzt auch mit Maus und Tastatur bedienen (Pfeile, Enter, Esc, Tab; Mausrad, Klick, rechte Taste = Zurück).
+  Die Tastatur geht als Controller-Taste an Python (`input.inject`) und wird wie eine behandelt.
+- **Installer: Controller zuerst:** Der Installer beginnt mit „Controller verbinden“ (Bluetooth oder USB, sonst Maus und Tastatur) und geht von selbst weiter, sobald einer
+  verbunden ist. Netzwerk und gekoppelte Controller sollen ins installierte System übernommen werden (`osinstall/carry.py`; noch nicht an archinstall angeschlossen).
 - **Eingabe aus der Szene:** Wer das Pad liest (Home, Overlay, App, Maus), wird aus Szene und Overlay berechnet.

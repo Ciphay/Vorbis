@@ -7,7 +7,7 @@ import threading
 import time
 from typing import Callable
 
-STEPS = ("partition", "format", "packages", "configure", "bootloader", "finish")
+STEPS = ("partition", "format", "packages", "configure", "network", "bootloader", "finish")
 NOT_CONNECTED = "The installation engine (archinstall) is not connected yet."
 
 

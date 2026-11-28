@@ -97,6 +97,10 @@ CODE_CRASHED = "crashed"            # was already running and ended with an erro
 PHASE_START, PHASE_RUN = "start", "run"
 
 
+# Keys that the pages may inject through input.inject (the buttons of a pad, no sticks)
+PAGE_KEYS = frozenset(("up", "down", "left", "right", "cross", "circle", "square", "triangle", "l1", "r1", "l2", "r2", "l3", "r3",
+                       "options", "create", "touchpad", "ps", "ps-long"))
+
 class _Timer:
     __slots__ = ("source", "done")
 
@@ -2644,3 +2648,13 @@ class Shell:
         rpc.register("osk.done", lambda p: self.osk_done(
             None if p.get("cancelled") else str(p.get("text", ""))) or {})
         rpc.register("mouse.set", lambda p: self.set_mouse(bool(p.get("on"))))
+
+        def input_inject(p: dict) -> dict:
+            """The keyboard of the pages (web/js/main.js) and the right mouse button: a key as if it came from the pad, so that it is
+            routed like one (Home, overlay, app) and handled like one (long and short PS, the combinations). Only the keys of a pad."""
+            button = str(p.get("button") or "")
+            if button not in PAGE_KEYS:
+                return {"ok": False}
+            self.input.inject(button, "press")
+            return {"ok": True}
+        rpc.register("input.inject", input_inject)

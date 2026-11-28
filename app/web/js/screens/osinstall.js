@@ -1,4 +1,5 @@
 // The system installer (ISO live session), built from the pieces of the setup wizard (screens/setup.js: stepScreen, rows, buttons, dialogs).
+//   osi-controller    Connect your controller (the first start has none paired): Bluetooth or USB, or go on with mouse and keyboard
 // Screens, in this order (a run shares its choices through params.flow; the steps replace each other with router.replace):
 //   osi-language   1  Language (and keyboard, time zone that follow from it)
 //   osi-network    2  Connection (Wi-Fi settings of the console); the install downloads the packages
@@ -9,7 +10,7 @@
 //   osi-progress      Steps with progress (osinstall.progress / osinstall.done)
 //   osi-done          Restart, or what went wrong
 // Backend: wiring_osinstall.py (RPC osinstall.*). Nothing is written to a disk without the confirmation on osi-summary.
-import { h, sizeText } from "../core/dom.js";
+import { h, icon } from "../core/dom.js";
 import { call, on } from "../core/bridge.js";
 import { router } from "../core/router.js";
 import { store } from "../core/store.js";
@@ -60,6 +61,61 @@ const navButtons = (s, flow, from, { next = true, back = true, label = S.setupNe
   s.setButtons(defs);
 };
 
+// ---------------------------------------------------------------- 0 Controller
+async function openSettingsPage(id, title) {
+  let categories = [];
+  try { categories = ((await call("settings.categories")) || {}).categories || []; } catch (e) { categories = []; }
+  router.go("settings-page", { id, title, crumb: S.osiName, context: { categories, selected: "accessories" } });
+}
+function createController(params = {}) {
+  const flow = flowOf(params);
+  const icon0 = icon("gamepad", "osi-padicon");
+  const cap = h("div.osi-padcap", { text: S.osiPadWaiting });
+  const side = h("div.osi-padbox", icon0, cap);
+  const s = stepScreen({ step: 0, title: S.osiControllerTitle, lead: S.osiControllerText, more: S.osiControllerMore, ...CRUMB, side,
+    handlers: { onPress: (row) => press(row) } });
+  s.setButtons([{ id: "skip", label: S.osiSkipPad, press: () => go(false) }]);
+  const pads = () => (store.state.pads || []);
+  let left = false;
+  const rows = () => {
+    const connected = pads();
+    const bt = !!(flow.info && flow.info.bluetooth);
+    return [
+      { id: "pads", type: "info", label: S.osiPads, value: connected.length ? connected.map((p) => p.name || S.osiPadGeneric).join(", ") : S.osiPadsNone,
+        icon: connected.length ? "check" : "gamepad" },
+      bt ? { id: "bt", type: "info", label: "Bluetooth", value: S.osiBtReady, icon: "bluetooth", hint: S.osiBtHow }
+        : { id: "bt", type: "info", label: "Bluetooth", value: S.osiBtNone, icon: "warn", hint: S.osiBtNoneHint },
+      { id: "pair", type: "action", label: S.osiPair, icon: "bluetooth", enabled: bt, hint: bt ? "" : S.osiBtNone },
+      { id: "usb", type: "info", label: S.osiUsb, value: S.osiUsbText, icon: "lan" },
+    ];
+  };
+  function paint() {
+    const connected = pads();
+    cap.textContent = connected.length ? S.osiPadConnected : S.osiPadWaiting;
+    side.classList.toggle("is-ok", connected.length > 0);
+    s.list.setRows(rows());
+  }
+  // A controller (Bluetooth or USB) connects: say so and go on
+  function arrived() {
+    const connected = pads();
+    if (left || !connected.length) return;
+    left = true;
+    toast({ title: S.osiPadConnected, body: connected.map((p) => p.name || S.osiPadGeneric).join(", "), icon: "gamepad", sound: false });
+    go(true);
+  }
+  function go() { left = true; router.replace("osi-language", { flow }); }
+  function press(row) {
+    if (row.id === "pair") { openSettingsPage("accessories.pair", S.osiPair); return true; }
+    return false;
+  }
+  const off = store.subscribe(["pads"], () => { if (inst.alive) { paint(); arrived(); } });
+  const inst = screenOf(s, { destroy: off, onShow: paint });
+  s.onCircle = null;
+  s.list.setLoading();
+  loadInfo(flow).then(() => { if (inst.alive) { paint(); arrived(); } });
+  return inst;
+}
+
 // ---------------------------------------------------------------- 1 Language
 function createLanguage(params = {}) {
   const flow = flowOf(params);
@@ -91,7 +147,7 @@ function createLanguage(params = {}) {
 function createNetwork(params = {}) {
   const flow = flowOf(params);
   const s = stepScreen({ step: 2, title: S.osiNetworkTitle, lead: S.osiNetworkText, more: S.osiNetworkMore, ...CRUMB,
-    handlers: { onAction: (row) => (row.id === "wifi" ? openNetwork("network.wifi") : row.id === "net" ? openNetwork("network") : undefined) } });
+    handlers: { onPress: (row) => (row.id === "wifi" ? (openNetwork("network.wifi"), true) : row.id === "net" ? (openNetwork("network"), true) : false) } });
   navButtons(s, flow, "osi-network");
   const online = () => String((store.state.network && store.state.network.state) || "") === "connected" || !!(flow.info && flow.info.fake);
   const rows = () => {
@@ -230,6 +286,7 @@ function createSummary(params = {}) {
       { id: "s-fs", type: "info", label: S.osiFs, value: flow.fs + (flow.fs === "btrfs" ? " · " + S.osiSnapshots : "") },
       { id: "s-user", type: "info", label: S.osiUserName, value: flow.username + " @ " + flow.hostname },
       { id: "s-boot", type: "info", label: S.osiBoot, value: ((flow.info || {}).boot === "uefi" ? "UEFI" : "BIOS") + " · GRUB" },
+      { id: "s-carry", type: "info", label: S.osiCarry, value: S.osiCarryValue },
       { id: "s-gpu", type: "info", label: S.osiGpu, value: gpus.length ? gpus.map((g) => S["osiGpu_" + g] || g).join(" + ") : S.osiGpuNone },
     ];
     for (const w of (plan && plan.warnings) || []) out.push({ id: "w-" + w, type: "info", label: warnText(w), value: "", icon: "warn", section: S.osiAttention });
@@ -316,6 +373,7 @@ function createDone(params = {}) {
 }
 
 export const screens = [
+  { id: "osi-controller", create: createController },
   { id: "osi-language", create: createLanguage },
   { id: "osi-network", create: createNetwork },
   { id: "osi-disk", create: createDisk },

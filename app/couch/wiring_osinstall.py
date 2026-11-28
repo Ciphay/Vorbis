@@ -64,12 +64,18 @@ class OsInstallPart:
     def disks(self) -> list[dict]:
         return disks_mod.parse_lsblk(fake.fake_lsblk()) if self.fake else disks_mod.read_disks()
 
+    def bluetooth(self) -> bool:
+        if self.fake:
+            return os.environ.get("COUCH_OSINSTALL_FAKE_BT", "1") != "0"
+        return hardware.bluetooth_present()
+
     def gpus(self) -> list[str]:
         return list(fake.FAKE_GPUS) if self.fake else hardware.detect_gpus()
 
     # ------------------------------------------------------------ RPC
     def state(self, params: dict) -> dict:
         return {"ok": True, "active": self.active, "fake": self.fake, "boot": self.boot(), "gpus": self.gpus(),
+                "bluetooth": self.bluetooth(),
                 "languages": [{"code": c, "name": n, "locale": loc, "keyboard": kb, "timezone": tz} for c, n, loc, kb, tz in LANGUAGES],
                 "running": self.run is not None}
 

@@ -42,3 +42,11 @@ def package_lists(folder: str, fs: str, gpus: list[str]) -> list[str]:
             if pkg not in out:
                 out.append(pkg)
     return out
+
+
+def bluetooth_present(sysroot: str = "/") -> bool:
+    """Is there a Bluetooth adapter (a hciN entry under /sys/class/bluetooth)? Without one a controller can only be used with a cable."""
+    try:
+        return any(name.startswith("hci") for name in os.listdir(os.path.join(sysroot, "sys/class/bluetooth")))
+    except OSError:
+        return False

@@ -54,17 +54,26 @@ function onPadEvent(ev) {
 // Keyboard for trying things in mock mode (in real operation keys only come from the pad)
 const KEYS = {
   ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
-  Enter: "cross", Escape: "circle", Backspace: "circle", o: "options", x: "square", y: "triangle",
+  Enter: "cross", " ": "cross", Escape: "circle", Backspace: "circle", o: "options", x: "square", y: "triangle",
   q: "l1", e: "r1", 1: "l2", 3: "r2", t: "touchpad", c: "create", f: "l3", g: "r3",
 };
+// The keyboard drives the pages like a pad. In the browser (mock) the key goes straight to the page; in the console it goes to Python as
+// a pad key (input.inject), so that it is routed and handled like one: Home, overlay, long and short PS. p = PS, h = long PS, Home = PS.
+function sendKey(button, repeat) {
+  if (isMock) window.__couch.dispatch(button === "ps" ? "ps" : button === "ps-long" ? "ps" : "pad",
+    button === "ps" ? { kind: "short" } : button === "ps-long" ? { kind: "long" } : { button, repeat });
+  else notify("input.inject", { button });
+}
 function bindKeyboard() {
   window.addEventListener("keydown", (e) => {
-    if (e.key === "p") { window.__couch.dispatch("ps", { kind: "short" }); return; }
-    if (e.key === "h") { window.__couch.dispatch("ps", { kind: "long" }); return; }
-    const button = KEYS[e.key];
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.target && e.target.closest && e.target.closest("input, textarea, select, [contenteditable='true']")) return;
+    if (e.key === "p" || e.key === "Home") { e.preventDefault(); sendKey("ps", false); return; }
+    if (e.key === "h") { e.preventDefault(); sendKey("ps-long", false); return; }
+    const button = e.key === "Tab" ? (e.shiftKey ? "up" : "down") : KEYS[e.key];
     if (!button) return;
     e.preventDefault();
-    window.__couch.dispatch("pad", { button, repeat: e.repeat });
+    sendKey(button, e.repeat);
   });
 }
 
@@ -104,7 +113,9 @@ async function startHome() {
   // on top, the assistant is visible as soon as it fades out
   // The system installer (ISO live session): its screens instead of the Home flows
   const installer = !!(store.state.osinstall && store.state.osinstall.active && router.known("osi-language"));
-  if (installer) router.replace("osi-language", {});
+  if (installer) {
+    router.replace("osi-controller", {});
+  }
   else if (store.state.setup && store.state.setup.due && router.known("setup-welcome")) router.go("setup-welcome", { auto: true });
 
   // Start of an app: loading screen and error dialog (screens/loading.js)
@@ -213,7 +224,8 @@ async function boot() {
   await store.init();
   on("pad", onPadEvent);
   on("ps", () => { touch(); if (introActive()) skipIntro(); });
-  if (isMock) bindKeyboard();
+  // Keyboard and mouse drive the Home and the overlay like a pad (the toast page takes no input)
+  if (role !== "toast") { bindKeyboard(); (await import("./core/pointer.js")).enablePointer(); }
   if (role === "home" && introWanted()) {
     // before Home is built: the first frame is already the start animation
     startIntro(new Promise((resolve) => document.addEventListener("couch-home-ready", resolve, { once: true })));
