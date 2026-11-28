@@ -299,6 +299,16 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(p["ok"], p)
         return engine.build(self.CHOICES, p, fake_disks()[disk], ["base", "vorbis"]), p
 
+    def test_the_tuning_is_enabled_and_applied_before_grub_mkconfig(self):
+        """vorbis-tuning: its boot service on, and `vorbis-tune apply` (in the chroot it only enables units) so they run from the first boot."""
+        (cfg, _c), _p = self.build("sda", "whole", "btrfs", "uefi")
+        commands = cfg["custom_commands"]
+        mkconfig = next(i for i, c in enumerate(commands) if c.startswith("grub-mkconfig"))
+        for want in ("systemctl enable vorbis-tuning.service", "vorbis-tune apply"):
+            i = next((i for i, c in enumerate(commands) if c == want), None)
+            self.assertIsNotNone(i, want)
+            self.assertLess(i, mkconfig)
+
     def test_uefi_links_the_grub_folder_before_grub_mkconfig(self):
         """archinstall puts GRUB in /boot/efi/grub (the EFI partition is the boot partition); the tools use /boot/grub."""
         (cfg, _c), _p = self.build("sda", "whole", "btrfs", "uefi")

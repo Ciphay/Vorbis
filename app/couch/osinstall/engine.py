@@ -100,6 +100,9 @@ def custom_commands(username: str, btrfs: bool = False, uefi: bool = False) -> l
         # firmware tries last. Never over another system's file there (a dual boot shares this partition).
         "[ -e /boot/efi/EFI/BOOT/BOOTX64.EFI ] || install -Dm644 /boot/efi/EFI/GRUB/grubx64.efi /boot/efi/EFI/BOOT/BOOTX64.EFI",
     ] if uefi else []) + [
+        # the performance tuning (vorbis-tuning): the boot service, and apply (in the chroot it only enables the units of the parts)
+        "systemctl enable vorbis-tuning.service",
+        "vorbis-tune apply",
         "grub-mkconfig -o /boot/grub/grub.cfg",
         "systemctl enable vorbis-firstboot.service",
     ]
