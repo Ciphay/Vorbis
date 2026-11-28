@@ -117,6 +117,26 @@ def build_env(session_env: dict, spec: LaunchSpec, display: str, app_id: int) ->
     return env
 
 
+def _tuning_game_on() -> bool:
+    """Vorbis OS: `vorbis-tune enabled game` says whether the game part is on; without vorbis-tune it counts as on."""
+    if shutil.which("vorbis-tune") is None:
+        return True
+    try:
+        return subprocess.run(["vorbis-tune", "enabled", "game"], capture_output=True, timeout=3).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return True
+
+
+def with_gamemode(argv: list, env: dict, part_on: Callable[[], bool] = _tuning_game_on) -> list:
+    """argv under gamemoderun when it is installed, the game part of the tuning is on and VORBIS_NO_GAMEMODE is not 1."""
+    if env.get("VORBIS_NO_GAMEMODE") == "1" or os.path.basename(argv[0]) == "gamemoderun":
+        return argv
+    exe = shutil.which("gamemoderun", path=env.get("PATH"))
+    if exe is None or not part_on():
+        return argv
+    return [exe, *argv]
+
+
 def find_executable(name: str, env: dict, cwd: str | None) -> str | None:
     if os.sep in name:
         path = name if os.path.isabs(name) else os.path.join(cwd or os.getcwd(), name)
@@ -261,7 +281,7 @@ class AppManager:
         started = time.time()
         try:
             popen = subprocess.Popen(
-                [self._reaper, "SteamLaunch", "AppId=%d" % app_id, "--", *argv],
+                [self._reaper, "SteamLaunch", "AppId=%d" % app_id, "--", *with_gamemode(argv, env)],
                 env=env, cwd=spec.cwd or None, stdin=subprocess.DEVNULL, stdout=logf,
                 stderr=subprocess.STDOUT, start_new_session=True)
         except OSError as e:
