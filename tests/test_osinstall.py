@@ -314,7 +314,11 @@ class EngineTests(unittest.TestCase):
         commands = cfg["custom_commands"]
         named = next((i for i, c in enumerate(commands) if 'GRUB_DISTRIBUTOR="Vorbis OS"' in c), None)
         self.assertIsNotNone(named)
-        self.assertLess(named, next(i for i, c in enumerate(commands) if c.startswith("grub-mkconfig")))
+        mkconfig = next(i for i, c in enumerate(commands) if c.startswith("grub-mkconfig"))
+        self.assertLess(named, mkconfig)
+        patched = next((i for i, c in enumerate(commands) if c == "/usr/lib/vorbis/vorbis-grub-name"), None)
+        self.assertIsNotNone(patched, "10_linux would name the entry 'Vorbis OS Linux'")
+        self.assertLess(patched, mkconfig)
 
     def test_uefi_links_the_grub_folder_before_grub_mkconfig(self):
         """archinstall puts GRUB in /boot/efi/grub (the EFI partition is the boot partition); the tools use /boot/grub."""

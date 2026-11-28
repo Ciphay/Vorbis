@@ -94,6 +94,7 @@ def custom_commands(username: str, btrfs: bool = False, uefi: bool = False) -> l
         # the name in GRUB's menu entries (the os-release of the system is made by vorbis-system's hook and install script)
         "sed -i 's/^#\\?GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR=\"Vorbis OS\"/' /etc/default/grub",
         "grep -q '^GRUB_DISTRIBUTOR=' /etc/default/grub || echo 'GRUB_DISTRIBUTOR=\"Vorbis OS\"' >> /etc/default/grub",
+        "/usr/lib/vorbis/vorbis-grub-name",        # 10_linux would name the entries "Vorbis OS Linux"
     ] + ([
         # archinstall puts GRUB's folder in the boot partition's mount point, and with UEFI that is the EFI partition (/boot/efi): the files are
         # in /boot/efi/grub, while grub-mkconfig, grub-btrfs and os-prober all use /boot/grub. A link makes them one (the kernels stay on the
