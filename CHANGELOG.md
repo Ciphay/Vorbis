@@ -28,4 +28,5 @@ Erste Fassung von Vorbis OS: ein Konsolen-Startbildschirm für den Spielmodus vo
   Der Aurelia lädt die Sprache des Kontos (nicht nur Englisch) und setzt einen unterbrochenen Download fort, ohne alle Dateien erneut zu prüfen.
 - **Ton von außen bleibt in Ruhe:** In einem Fenster auf dem Desktop (`tools/run-window`) schaltet die Konsole nur noch Apps stumm, die sie
   selbst gestartet hat, nicht den Browser oder Player des Desktops. In der Spielmodus-Sitzung gilt die Regel wie bisher.
+- **Wechsel zum Desktop in Vorbis OS:** Gibt es `vorbis-session-select` (die Distribution), nutzt „Zum Desktop wechseln“ es zuerst.
 - **Eingabe aus der Szene:** Wer das Pad liest (Home, Overlay, App, Maus), wird aus Szene und Overlay berechnet.

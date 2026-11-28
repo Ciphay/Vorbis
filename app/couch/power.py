@@ -149,7 +149,8 @@ class Power:
             r = self._read(_LOGIND + [method], timeout=3.0)
             # Answer e.g.: s "yes"   ("challenge" would mean a password prompt -> for us no)
             can[action] = r.returncode == 0 and '"yes"' in r.stdout
-        can["desktop"] = shutil.which("steamosctl") is not None or os.access("/usr/lib/steamos/steam-set-session", os.X_OK)
+        can["desktop"] = (shutil.which("vorbis-session-select") is not None or shutil.which("steamosctl") is not None
+                          or os.access("/usr/lib/steamos/steam-set-session", os.X_OK))
         return can
 
     def _menu(self, can: dict[str, bool]) -> dict:
