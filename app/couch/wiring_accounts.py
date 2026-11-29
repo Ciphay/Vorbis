@@ -37,6 +37,7 @@ MSG_QR_MISSING = "The QR code can't be drawn here. Sign in with username and pas
 MSG_QR_URL = "That QR code isn't valid."
 LOGIN_SCHEMA = 2
 WEB_TIMEOUT_S = 6.0
+RIBBON_TTL_S = 600.0             # a cached trophy ribbon younger than this is not fetched again
 ERRORS = {"invalid_credentials": "The username or password is wrong.", "invalid_guard": "That code isn't right.",
           "cancelled": "The sign-in was cancelled.", "timeout": "The sign-in timed out.", "no-result": "The sign-in stopped.",
           "network": "No connection to Steam.",
@@ -237,10 +238,27 @@ class AccountsPart:
         def items(game_id):
             r = trophies.game({"id": game_id}) if trophies is not None else {}
             return ((r or {}).get("steam") or {}).get("items") or []
-        local = steam_profile.build_local(me, games, self._history(), summary if isinstance(summary, dict) else {}, items)
+        steam_id = int(me["steam_id"])
+        summary = summary if isinstance(summary, dict) else {}
+        # The trophy ribbon needs the network (cold cache: up to 20 s): the page shows the last one it knew at once, and a fresh one is
+        # fetched behind and sent as an event
+        cached = steam_profile.load_ribbon(self._ribbon_path(), steam_id)
+        local = steam_profile.build_local(me, games, self._history(), summary, items, ribbon=cached[0] if cached else [])
         local["avatar"] = self.avatar_later(local["avatar"], local["steamId"])
-        self.wiring._bg(self._web, int(me["steam_id"]))
+        if cached is None or cached[1] > RIBBON_TTL_S:
+            self.wiring._bg(self._refresh_ribbon, me, games, summary, items, cached[0] if cached else None)
+        self.wiring._bg(self._web, steam_id)
         return local
+
+    def _ribbon_path(self) -> str:
+        return os.path.join(paths.cache_dir(), "steam-ribbon.json")
+
+    def _refresh_ribbon(self, me: dict, games: list, summary: dict, items: Callable, before: list | None) -> None:
+        local = steam_profile.build_local(me, games, self._history(), summary, items)
+        steam_id = int(me["steam_id"])
+        steam_profile.save_ribbon(self._ribbon_path(), steam_id, local["ribbon"])
+        if local["ribbon"] != (before or []):
+            self._emit("accounts.steam.profile.ribbon", {"steamId": steam_id, "ribbon": local["ribbon"], "activity": local["activity"]})
 
     def _history(self) -> dict:
         def grab():

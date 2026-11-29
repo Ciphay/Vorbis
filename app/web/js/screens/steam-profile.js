@@ -130,6 +130,9 @@ function create() {
       if (event === "accounts.steam.profile.changed") load();
       else if (event === "accounts.steam.profile.avatar" && profile && payload && payload.steamId === profile.steamId) { profile.avatar = payload.avatar; paint(); }
       else if (event === "accounts.steam.profile.web" && profile && payload && payload.steamId === profile.steamId) { web = payload; paint(); }
+      else if (event === "accounts.steam.profile.ribbon" && profile && payload && payload.steamId === profile.steamId) {
+        profile.ribbon = payload.ribbon || []; profile.activity = payload.activity || profile.activity; paint();   // the fresh trophies, fetched behind
+      }
     },
     onShow() { nav.ensure(); list.update(); },
     destroy() { serial += 1; },

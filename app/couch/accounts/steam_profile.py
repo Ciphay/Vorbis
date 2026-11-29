@@ -6,6 +6,8 @@ Nothing here raises for missing data: the page must look complete from the local
 """
 from __future__ import annotations
 
+import json
+import os
 import re
 import threading
 import time
@@ -58,11 +60,37 @@ def _ribbon(summary: dict, trophy_items: Callable[[str], list], timeout: float =
     return found[:RIBBON_MAX]
 
 
+def load_ribbon(path: str, steam_id: int) -> tuple[list, float] | None:
+    """(ribbon, age in seconds) from the cache file, or None: no file, a broken one, or another account's."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if int(data.get("steamId") or 0) != int(steam_id) or not isinstance(data.get("ribbon"), list):
+            return None
+        return data["ribbon"], max(0.0, time.time() - float(data.get("saved") or 0))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def save_ribbon(path: str, steam_id: int, ribbon: list) -> None:
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"steamId": int(steam_id), "saved": time.time(), "ribbon": ribbon}, f)
+        os.replace(tmp, path)
+    except OSError:
+        pass                                # the cache is a nicety
+
+
 def build_local(user_me: dict, games: list, history: dict, trophy_summary: dict,
-                trophy_items: Callable[[str], list], ribbon_timeout: float = RIBBON_TIMEOUT_S) -> dict:
+                trophy_items: Callable[[str], list], ribbon_timeout: float = RIBBON_TIMEOUT_S,
+                ribbon: list | None = None) -> dict:
+    """ribbon: the trophy ribbon already known (cache); given, the trophies are not asked for, so the page does not wait on the network."""
     games = games or []
     history = history or {}
-    ribbon = _ribbon(trophy_summary or {}, trophy_items, ribbon_timeout)
+    if ribbon is None:
+        ribbon = _ribbon(trophy_summary or {}, trophy_items, ribbon_timeout)
     events = list(history.get("events") or [])
     events += [{"kind": "unlocked", "title": r["game"] + " · " + r["name"], "time": r["time"]} for r in ribbon]
     events.sort(key=lambda e: e.get("time") or 0, reverse=True)
