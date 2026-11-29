@@ -136,11 +136,7 @@ async function startOverlay() {
   const host = h("div#overlay");
   document.body.append(host, h("div#layers"));
   overlay.init(host);
-  // Gamescope draws only one overlay window at a time, so while the Control Center (or any overlay view) is on screen the toast window is
-  // hidden and the notifications are drawn here, in the page that is visible. No sound here: the toast page plays it.
-  const [{ toast }, { showHint }] = await Promise.all([import("./components/toast.js"), import("./overlay/notices.js")]);
-  on("toast", (p) => toast({ id: p.id, title: p.title, body: p.body, icon: p.icon, sound: false, seconds: p.seconds }));
-  on("hint", (p) => { showHint(p, host); });
+  // Notifications and hint cards are drawn by the toast window, which stays above the overlay (no copy of them here).
 }
 
 // ------------------------------------------------------------------ Rolle toast

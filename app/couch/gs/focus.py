@@ -153,12 +153,20 @@ class FocusManager:
         if sync:
             sync(0)                             # is on the server before GTK shows the window
 
+    def _toast_opacity(self) -> int:
+        return OPAQUE - 1 if self.overlay_mode != "hidden" else OPAQUE
+
+    def _set_toast_opacity(self) -> None:
+        xid = self._xid["toast"]
+        if xid:
+            self._gs.set("_NET_WM_WINDOW_OPACITY", [self._toast_opacity()], window=xid)
+
     def toast_visible(self, on: bool) -> None:
         """Shows or hides the notification layer (its own window, so the overlay's mode, blur and input stay as they are)."""
         xid = self._xid["toast"]
         self._toast_on = bool(on and xid)
         if xid:
-            self._gs.set("_NET_WM_WINDOW_OPACITY", [OPAQUE if on else 0], window=xid)
+            self._gs.set("_NET_WM_WINDOW_OPACITY", [self._toast_opacity() if on else 0], window=xid)
             if on:
                 # Measured in the nested Gamescope: with the main overlay hidden it only draws this second overlay window when its tag is
                 # written again after the opacity (a property change makes it look at the window again); the opacity alone is not enough.
@@ -362,19 +370,21 @@ class FocusManager:
             # Always both things together: opacity 0 alone leaves the keyboard with the invisible overlay
             # (01 3.1). Order such that it is never invisible while holding the input.
             if shown:
-                # Gamescope picks one of the STEAM_OVERLAY windows that cover the screen: the most opaque, and on a tie the later one (the
-                # toast). A notification still on screen would win and the overlay would show only its blur, so it goes first...
-                hid_toast = self._toast_on
-                if hid_toast:
-                    self.toast_visible(False)
+                # Gamescope draws one STEAM_OVERLAY window that covers the screen as "the overlay": the most opaque, and on a tie the later
+                # one (the toast). The others are drawn on top as notifications. So while the overlay is up the toast window is made a
+                # hair less opaque (invisible to the eye): the overlay wins, and the notification stays on screen above it.
+                if self._toast_on:
+                    self._set_toast_opacity()
                 self._gs.set("_NET_WM_WINDOW_OPACITY", [OPAQUE], window=xid)
                 self._gs.set("STEAM_INPUT_FOCUS", [1 if grab else 0], window=xid)
-                if hid_toast:
-                    # ...and Gamescope looks again only when a tag changes, not an opacity: write the overlay's tag again (same as toast_visible)
+                if self._toast_on:
+                    # Gamescope looks again only when a tag changes, not an opacity: write the overlay's tag again (same as toast_visible)
                     self._gs.set("STEAM_OVERLAY", [1], window=xid)
             else:
                 self._gs.set("STEAM_INPUT_FOCUS", [0], window=xid)
                 self._gs.set("_NET_WM_WINDOW_OPACITY", [0], window=xid)
+                if self._toast_on:
+                    self._set_toast_opacity()           # alone again: fully opaque
         if blur:
             self._apply_blur()
 

@@ -12,6 +12,7 @@ from couch.gs.focus import FocusManager  # noqa: E402
 from couch.ui.fakes import FakeGamescope  # noqa: E402
 
 OVERLAY, TOAST = 11, 12
+OPAQUE = 0xFFFFFFFF
 
 
 class Recording(FakeGamescope):
@@ -49,17 +50,35 @@ def index(log, name, window, values=None, after=-1):
 
 
 class FocusToastTest(unittest.TestCase):
-    def test_opening_the_overlay_hides_a_visible_toast_first_and_tags_the_overlay_again(self):
+    def test_opening_the_overlay_keeps_the_toast_on_screen_a_hair_less_opaque_and_tags_the_overlay_again(self):
         gs, focus = make()
         focus.toast_visible(True)
+        self.assertEqual(gs.props[("_NET_WM_WINDOW_OPACITY", TOAST)], [OPAQUE])
         gs.log.clear()
         focus.overlay("active")
-        hide = index(gs.log, "_NET_WM_WINDOW_OPACITY", TOAST, (0,))
-        show = index(gs.log, "_NET_WM_WINDOW_OPACITY", OVERLAY)
-        retag = index(gs.log, "STEAM_OVERLAY", OVERLAY, (1,), after=hide if hide is not None else -1)
-        self.assertIsNotNone(hide, "the toast was not hidden")
-        self.assertLess(hide, show, "the overlay was shown before the toast was hidden")
-        self.assertIsNotNone(retag, "the overlay tag was not written again after the toast was hidden")
+        lower = index(gs.log, "_NET_WM_WINDOW_OPACITY", TOAST, (OPAQUE - 1,))
+        show = index(gs.log, "_NET_WM_WINDOW_OPACITY", OVERLAY, (OPAQUE,))
+        self.assertIsNotNone(lower, "the toast was not made less opaque than the overlay")
+        self.assertLess(lower, show, "the overlay became opaque while the toast still tied with it")
+        self.assertIsNone(index(gs.log, "_NET_WM_WINDOW_OPACITY", TOAST, (0,)), "the notification was hidden")
+        self.assertIsNotNone(index(gs.log, "STEAM_OVERLAY", OVERLAY, (1,), after=show), "the overlay tag was not written again")
+
+    def test_closing_the_overlay_gives_the_toast_its_full_opacity_back(self):
+        gs, focus = make()
+        focus.toast_visible(True)
+        focus.overlay("active")
+        gs.log.clear()
+        focus.overlay("hidden")
+        self.assertEqual(gs.props[("_NET_WM_WINDOW_OPACITY", TOAST)], [OPAQUE])
+        self.assertEqual(gs.props[("_NET_WM_WINDOW_OPACITY", OVERLAY)], [0])
+
+    def test_a_toast_that_starts_while_the_overlay_is_up_is_also_below_it(self):
+        gs, focus = make()
+        focus.overlay("active")
+        gs.log.clear()
+        focus.toast_visible(True)
+        self.assertEqual(gs.props[("_NET_WM_WINDOW_OPACITY", TOAST)], [OPAQUE - 1])
+        self.assertIsNotNone(index(gs.log, "STEAM_OVERLAY", TOAST, (1,)))
 
     def test_no_retag_when_no_toast_was_on_screen(self):
         gs, focus = make()
@@ -67,10 +86,10 @@ class FocusToastTest(unittest.TestCase):
         self.assertIsNone(index(gs.log, "STEAM_OVERLAY", OVERLAY), "needless tag write")
         self.assertIsNone(index(gs.log, "_NET_WM_WINDOW_OPACITY", TOAST))
 
-    def test_the_toast_still_shows_with_the_overlay_hidden(self):
+    def test_the_toast_alone_is_fully_opaque(self):
         gs, focus = make()
         focus.toast_visible(True)
-        self.assertIsNotNone(index(gs.log, "_NET_WM_WINDOW_OPACITY", TOAST, (255,)) or index(gs.log, "_NET_WM_WINDOW_OPACITY", TOAST))
+        self.assertEqual(gs.props[("_NET_WM_WINDOW_OPACITY", TOAST)], [OPAQUE])
         self.assertIsNotNone(index(gs.log, "STEAM_OVERLAY", TOAST, (1,)))
 
 
