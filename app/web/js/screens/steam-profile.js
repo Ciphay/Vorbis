@@ -101,7 +101,7 @@ function create() {
     if (mine !== serial) return;
     if (!r) { panel.replaceChildren(h("div.sp-muted", { text: S.acProfileFail })); list.setRows([]); return; }
     profile = r;
-    web = null;
+    web = r.web || null;               // the cached profile carries the level and hours it had
     paint();
   }
 
@@ -130,9 +130,7 @@ function create() {
       if (event === "accounts.steam.profile.changed") load();
       else if (event === "accounts.steam.profile.avatar" && profile && payload && payload.steamId === profile.steamId) { profile.avatar = payload.avatar; paint(); }
       else if (event === "accounts.steam.profile.web" && profile && payload && payload.steamId === profile.steamId) { web = payload; paint(); }
-      else if (event === "accounts.steam.profile.ribbon" && profile && payload && payload.steamId === profile.steamId) {
-        profile.ribbon = payload.ribbon || []; profile.activity = payload.activity || profile.activity; paint();   // the fresh trophies, fetched behind
-      }
+      else if (event === "accounts.steam.profile.full" && payload) { profile = payload; web = payload.web || null; paint(); }   // the refresh behind
     },
     onShow() { nav.ensure(); list.update(); },
     destroy() { serial += 1; },

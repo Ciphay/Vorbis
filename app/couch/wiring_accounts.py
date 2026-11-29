@@ -37,7 +37,7 @@ MSG_QR_MISSING = "The QR code can't be drawn here. Sign in with username and pas
 MSG_QR_URL = "That QR code isn't valid."
 LOGIN_SCHEMA = 2
 WEB_TIMEOUT_S = 6.0
-RIBBON_TTL_S = 600.0             # a cached trophy ribbon younger than this is not fetched again
+PROFILE_TTL_S = 60.0             # a cached profile younger than this is not refreshed on the next open
 ERRORS = {"invalid_credentials": "The username or password is wrong.", "invalid_guard": "That code isn't right.",
           "cancelled": "The sign-in was cancelled.", "timeout": "The sign-in timed out.", "no-result": "The sign-in stopped.",
           "network": "No connection to Steam.",
@@ -77,6 +77,8 @@ class AccountsPart:
         self._login_factory = login_factory
         self._login = None
         self._login_lock = threading.Lock()
+        self._refresh_lock = threading.Lock()
+        self._refreshing = False
 
     # ------------------------------------------------------------ helpers
     def _binary(self) -> str:
@@ -176,6 +178,7 @@ class AccountsPart:
             self._refresh_library()
         except Exception:  # noqa: BLE001
             _log.exception("Library refresh after the account change")
+        self._drop_profile_cache()              # the cached profile was another account's
         self._emit("accounts.steam.profile.changed")
 
     def _avatar_path(self, url: str) -> str:
@@ -227,38 +230,92 @@ class AccountsPart:
 
     # ------------------------------------------------------------ profile
     def profile(self, params: dict | None = None) -> dict:
+        """The page keeps everything it showed with the network: the whole profile (totals, recent games, activity, trophies, level,
+        hours) is cached, answered at once, and refreshed behind (event accounts.steam.profile.full). With no cache yet, the local part
+        answers at once and the rest follows."""
+        cached = steam_profile.load_profile(self._profile_path())
+        if cached is not None:
+            profile, age = cached
+            if age > PROFILE_TTL_S:
+                self._queue_refresh()
+            return profile
+        local = self._build(fetch_ribbon=False, old=None) or steam_profile.signed_out()
+        if local.get("signedIn"):
+            self._queue_refresh()
+        return local
+
+    def _profile_path(self) -> str:
+        return os.path.join(paths.cache_dir(), "steam-profile.json")
+
+    def _drop_profile_cache(self) -> None:
+        try:
+            os.remove(self._profile_path())
+        except OSError:
+            pass
+
+    def _queue_refresh(self) -> None:
+        with self._refresh_lock:
+            if self._refreshing:
+                return
+            self._refreshing = True
+        self.wiring._bg(self._refresh_profile)
+
+    def _build(self, fetch_ribbon: bool, old: dict | None) -> dict | None:
+        """The profile from Aurelia and the library; None when Aurelia could not be asked (the cache then stays as it is)."""
         me = self._json("user", "me")
-        if not isinstance(me, dict) or not me.get("steam_id"):
+        if not isinstance(me, dict):
+            return None
+        if not me.get("steam_id"):
             return steam_profile.signed_out()
         games = self._json("list")
         games = games if isinstance(games, list) else []
         trophies = getattr(self.wiring, "trophies", None)
         summary = trophies.summary({}) if trophies is not None else {}
+        summary = summary if isinstance(summary, dict) else {}
+        steam_id = int(me["steam_id"])
+        same = bool(old) and int(old.get("steamId") or 0) == steam_id
+        old_ribbon = list(old.get("ribbon") or []) if same else []
 
         def items(game_id):
             r = trophies.game({"id": game_id}) if trophies is not None else {}
+            if not (r or {}).get("ok"):
+                # no data (offline, slow, not cached) is not "no achievements": the game did not answer, so its cached ones stay
+                raise LookupError("no trophy data for %s" % game_id)
             return ((r or {}).get("steam") or {}).get("items") or []
-        steam_id = int(me["steam_id"])
-        summary = summary if isinstance(summary, dict) else {}
-        # The trophy ribbon needs the network (cold cache: up to 20 s): the page shows the last one it knew at once, and a fresh one is
-        # fetched behind and sent as an event
-        cached = steam_profile.load_ribbon(self._ribbon_path(), steam_id)
-        local = steam_profile.build_local(me, games, self._history(), summary, items, ribbon=cached[0] if cached else [])
-        local["avatar"] = self.avatar_later(local["avatar"], local["steamId"])
-        if cached is None or cached[1] > RIBBON_TTL_S:
-            self.wiring._bg(self._refresh_ribbon, me, games, summary, items, cached[0] if cached else None)
-        self.wiring._bg(self._web, steam_id)
+        if fetch_ribbon:
+            found, answered = steam_profile.ribbon_collect(summary, items)
+            ribbon = steam_profile.merge_ribbon(found[:steam_profile.RIBBON_MAX], answered, old_ribbon)
+        else:
+            ribbon = old_ribbon
+        local = steam_profile.build_local(me, games, self._history(), summary, items, ribbon=ribbon)
+        avatar = self.avatar_later(local["avatar"], steam_id)
+        local["avatar"] = avatar or (str(old.get("avatar") or "") if same else "")
         return local
 
-    def _ribbon_path(self) -> str:
-        return os.path.join(paths.cache_dir(), "steam-ribbon.json")
-
-    def _refresh_ribbon(self, me: dict, games: list, summary: dict, items: Callable, before: list | None) -> None:
-        local = steam_profile.build_local(me, games, self._history(), summary, items)
-        steam_id = int(me["steam_id"])
-        steam_profile.save_ribbon(self._ribbon_path(), steam_id, local["ribbon"])
-        if local["ribbon"] != (before or []):
-            self._emit("accounts.steam.profile.ribbon", {"steamId": steam_id, "ribbon": local["ribbon"], "activity": local["activity"]})
+    def _refresh_profile(self) -> None:
+        """Behind the page: the profile as it is now, with the web part; what could not be reached (offline) stays as cached."""
+        try:
+            cached = steam_profile.load_profile(self._profile_path())
+            old = cached[0] if cached else None
+            local = self._build(fetch_ribbon=True, old=old)
+            if local is None:
+                return
+            if not local.get("signedIn"):
+                self._drop_profile_cache()
+                self._emit("accounts.steam.profile.full", local)
+                return
+            same = bool(old) and int(old.get("steamId") or 0) == local["steamId"]
+            web = steam_profile.fetch_web(local["steamId"], self._web_get) or (old.get("web") if same else None)
+            if web:
+                local["web"] = web
+            steam_profile.save_profile(self._profile_path(), local)
+            if local != old:
+                self._emit("accounts.steam.profile.full", local)
+        except Exception:  # noqa: BLE001
+            _log.exception("Refreshing the Steam profile")
+        finally:
+            with self._refresh_lock:
+                self._refreshing = False
 
     def _history(self) -> dict:
         def grab():
@@ -277,10 +334,6 @@ class AccountsPart:
                    for a in (alltime or {}).get("added") or [] if a.get("title") and a.get("added")]
         return {"recent": recent, "events": events}
 
-    def _web(self, steam_id: int) -> None:
-        data = steam_profile.fetch_web(steam_id, self._web_get)
-        if data:
-            self._emit("accounts.steam.profile.web", {"steamId": steam_id, **data})
 
 
 def extend(wiring: Any) -> None:

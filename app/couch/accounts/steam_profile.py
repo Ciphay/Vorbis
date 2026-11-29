@@ -28,7 +28,8 @@ def signed_out() -> dict:
     return {"signedIn": False}
 
 
-def _ribbon(summary: dict, trophy_items: Callable[[str], list], timeout: float = RIBBON_TIMEOUT_S) -> list[dict]:
+def _collect(summary: dict, trophy_items: Callable[[str], list], timeout: float) -> tuple[list[dict], set]:
+    """(every unlocked achievement found, newest first; the titles of the games whose trophies were read)."""
     games = (summary.get("games") if isinstance(summary, dict) else None) or []
     games = games[:GAMES_FOR_RIBBON]
     results: dict[int, list] = {}
@@ -51,33 +52,54 @@ def _ribbon(summary: dict, trophy_items: Callable[[str], list], timeout: float =
     with lock:
         done = dict(results)
     found: list[dict] = []
+    answered: set = set()
     for i, game in enumerate(games):
-        for it in done.get(i, []):
+        if i not in done:
+            continue
+        answered.add(game.get("title") or "")
+        for it in done[i]:
             if it.get("unlocked") and it.get("time"):
                 found.append({"icon": it.get("icon") or "", "name": it.get("name") or "", "game": game.get("title") or "",
                               "time": int(it["time"])})
     found.sort(key=lambda r: r["time"], reverse=True)
-    return found[:RIBBON_MAX]
+    return found, answered
 
 
-def load_ribbon(path: str, steam_id: int) -> tuple[list, float] | None:
-    """(ribbon, age in seconds) from the cache file, or None: no file, a broken one, or another account's."""
+def _ribbon(summary: dict, trophy_items: Callable[[str], list], timeout: float = RIBBON_TIMEOUT_S) -> list[dict]:
+    return _collect(summary, trophy_items, timeout)[0][:RIBBON_MAX]
+
+
+def ribbon_collect(summary: dict, trophy_items: Callable[[str], list], timeout: float = RIBBON_TIMEOUT_S) -> tuple[list[dict], set]:
+    return _collect(summary, trophy_items, timeout)
+
+
+def merge_ribbon(new: list, answered: set, old: list) -> list[dict]:
+    """The fresh ribbon, plus what the cache knew of the games that did not answer this time (offline, slow): a failed read never costs
+    what was shown before."""
+    kept = [r for r in (old or []) if r.get("game") not in answered]
+    merged = sorted(list(new) + kept, key=lambda r: r.get("time") or 0, reverse=True)
+    return merged[:RIBBON_MAX]
+
+
+def load_profile(path: str) -> tuple[dict, float] | None:
+    """(the profile as last shown, its age in seconds) from the cache file, or None (no file, a broken one)."""
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        if int(data.get("steamId") or 0) != int(steam_id) or not isinstance(data.get("ribbon"), list):
+        profile = data["profile"]
+        if not isinstance(profile, dict) or not profile.get("signedIn"):
             return None
-        return data["ribbon"], max(0.0, time.time() - float(data.get("saved") or 0))
-    except (OSError, ValueError, TypeError, AttributeError):
+        return profile, max(0.0, time.time() - float(data.get("saved") or 0))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
 
 
-def save_ribbon(path: str, steam_id: int, ribbon: list) -> None:
+def save_profile(path: str, profile: dict) -> None:
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"steamId": int(steam_id), "saved": time.time(), "ribbon": ribbon}, f)
+            json.dump({"saved": time.time(), "profile": profile}, f)
         os.replace(tmp, path)
     except OSError:
         pass                                # the cache is a nicety
