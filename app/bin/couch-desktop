@@ -36,6 +36,14 @@ set -u
 # ---------------------------------------------------------------------------------------------
 # Functions. Tests include the file with "source" and call them individually.
 
+# Aurelia's daemon socket in the real runtime folder ($1), or nothing when there is none. The desktop gets its own XDG_RUNTIME_DIR, where
+# an Aurelia client finds no daemon and starts a second one (outside systemd, with a Steam session of its own).
+real_daemon_socket() {
+  local path="$1/aurelia-$(id -u).sock"
+  [[ -S "$path" ]] && printf '%s' "$path"
+  return 0
+}
+
 # Does DISPLAY run in a Gamescope session? Detected by GAMESCOPE_XWAYLAND_SERVER_ID, which only
 # Gamescope itself writes to the root (Steam also sets other GAMESCOPE_* properties
 # on the KDE desktop).
@@ -315,6 +323,10 @@ exec /usr/bin/kwin_wayland_wrapper --width $LW --height $LH --scale $SCALE --no-
 EOF
 chmod a+x "$NEW_XDG_RUNTIME_DIR/bin/kwin_wayland_wrapper"
 export PATH="$NEW_XDG_RUNTIME_DIR/bin:$PATH"
+
+# Aurelia clients in the desktop talk to the one daemon of the real session
+DAEMON_SOCKET="$(real_daemon_socket "$RUNTIME_PARENT")"
+[[ -n "$DAEMON_SOCKET" ]] && export AURELIA_DAEMON_SOCKET="$DAEMON_SOCKET"
 
 export XDG_RUNTIME_DIR="$NEW_XDG_RUNTIME_DIR"
 
