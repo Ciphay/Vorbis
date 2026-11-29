@@ -413,6 +413,34 @@ class AudioService:
                 log.warning("Audio stream %s mute: %s", serial, e)
         return done
 
+    def restore_streams_of(self, pids: set[int], text: str = "") -> list[str]:
+        """The app in front: its audio streams are open and at full volume, whoever muted them or turned them down (the user in the desktop
+        session, PipeWire remembering it by application name). Only streams that are muted or below 100 % are written, so a pass that finds
+        everything right makes no call. Same matching as mute_streams_of. Returns the numbers it changed."""
+        try:
+            st = self.state(fresh=True)
+        except Exception:  # noqa: BLE001
+            log.exception("Audio streams of an app")
+            return []
+        todo = []
+        for s in st.get("app_streams") or []:
+            serial = str(s.get("serial") or "")
+            mine = bool(set(s.get("pids") or [s.get("pid")]) & pids) or bool(s.get("flatpak") and s["flatpak"] in text)
+            quiet = float(s.get("volume") if s.get("volume") is not None else 1.0) < 0.995
+            if mine and serial.isdigit() and (s.get("mute") or quiet):
+                todo.append(serial)
+        self.restore_streams(todo)
+        return todo
+
+    def restore_streams(self, serials: list[str]) -> None:
+        """Open and at full volume; a stream that has disappeared in the meantime is not an error."""
+        for serial in serials:
+            try:
+                self._write(["pactl", "set-sink-input-mute", serial, "0"], "Audio stream can't be adjusted.")
+                self._write(["pactl", "set-sink-input-volume", serial, "100%"], "Audio stream can't be adjusted.")
+            except SettingsError:
+                pass
+
     def unmute_streams(self, serials: list[str]) -> None:
         """Undoes mute_streams_of; a stream that has disappeared in the meantime is not an error."""
         for serial in serials:

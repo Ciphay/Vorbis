@@ -105,7 +105,8 @@ def parse_pw_dump(text: str) -> dict:
             # such an app with `flatpak run ... <that id>`
             flatpak = str(client.get("pipewire.access.portal.app_id") or p.get("pipewire.access.portal.app_id") or "")
             others.append({"serial": str(p.get("object.serial") or ""),
-                           "pid": pids[0] if pids else None, "pids": pids, "flatpak": flatpak, "mute": bool(pr.get("mute"))})
+                           "pid": pids[0] if pids else None, "pids": pids, "flatpak": flatpak, "mute": bool(pr.get("mute")),
+                           "volume": _level(pr.get("channelVolumes"))})
             continue
         if cls not in ("Audio/Sink", "Audio/Source") or not p.get("node.name"):
             continue

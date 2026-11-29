@@ -455,7 +455,7 @@ def _mute_foreign(wiring: Any, audio: Any, p: Any, app: Any, front: set, live: s
             if s.get("mute") and serial not in serials:
                 serials.append(serial)
         if serials:
-            audio.unmute_streams(serials)
+            audio.restore_streams(serials)
             _log.info("Sound back for streams %s of an unrecognised app in front", serials)
 
 
@@ -501,8 +501,14 @@ def mute_background(wiring: Any) -> None:
                 if running.app_id in front:
                     serials = p.bg_muted.pop(running.app_id, [])
                     if serials:
-                        audio.unmute_streams(serials)
+                        audio.restore_streams(serials)
                         _log.info("Sound back for %s (streams %s)", running.entry_id, serials)
+                    # Whatever muted or turned down its streams before (the desktop session, PipeWire's memory by application name): the app
+                    # in front is always open and at full volume
+                    pids = set(app.procs.pids_of(running))
+                    fixed = audio.restore_streams_of(pids, _app_text(app, running, pids))
+                    if fixed:
+                        _log.info("Sound of %s opened at full volume (streams %s)", running.entry_id, fixed)
                 else:
                     pids = set(app.procs.pids_of(running))
                     got = audio.mute_streams_of(pids, _app_text(app, running, pids))

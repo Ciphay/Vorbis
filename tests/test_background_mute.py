@@ -12,6 +12,7 @@ from couch import wiring_settings as ws  # noqa: E402
 class Audio:
     def __init__(self):
         self.muted, self.unmuted, self.pids = [], [], []
+        self.restored_pids, self.restored = [], []
 
     def mute_streams_of(self, pids, text=""):
         self.pids.append(set(pids))
@@ -20,6 +21,14 @@ class Audio:
             return []
         self.muted.append(serial)
         return [serial]
+
+    def restore_streams_of(self, pids, text=""):
+        self.restored_pids.append(set(pids))
+        return ["r%d" % min(pids)]
+
+    def restore_streams(self, serials):
+        self.restored += list(serials)
+        self.muted = [m for m in self.muted if m not in serials]
 
     def unmute_streams(self, serials):
         self.unmuted += list(serials)
@@ -57,8 +66,20 @@ class BackgroundMuteTests(unittest.TestCase):
         audio = Audio()
         _, state = run(front=11, audio=audio)
         audio2, state = run(front=12, state=state, audio=audio)
-        self.assertEqual(audio.unmuted, ["s200"])
+        self.assertIn("s200", audio.restored, "its streams are opened again, at full volume (restore_streams, no longer plain unmute)")
         self.assertIn("s100", audio.muted)
+
+    def test_the_front_app_is_always_unmuted_at_full_volume_even_if_it_was_muted_before_we_met_it(self):
+        audio, state = run(front=11)
+        self.assertEqual(audio.restored_pids, [{100, 101}], "only the app in front is restored, not the one behind")
+
+    def test_nothing_is_restored_when_the_home_is_in_front(self):
+        audio, _ = run(front=None)
+        self.assertEqual(audio.restored_pids, [])
+
+    def test_a_voice_chat_is_left_as_it_is(self):
+        audio, _ = run(front=13, apps=(("app:discord", 13, 300),))
+        self.assertEqual(audio.restored_pids, [])
 
     def test_an_app_that_is_about_to_come_to_the_front_is_not_muted(self):
         audio, _ = run(front=None, requested=11)
