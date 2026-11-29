@@ -7,6 +7,7 @@
 import { h, icon, after, enter, cssMs } from "../core/dom.js";
 import { sound } from "../core/sound.js";
 import { artBox } from "./art.js";
+import { role, call, isMock } from "../core/bridge.js";
 
 const MAX_VISIBLE = 3;
 let host = null;
@@ -44,6 +45,14 @@ function stayMs(item) {
 export function toast(item) {
   if (typeof item === "string") item = { body: item };
   if (!item || (!item.body && !item.title)) return;
+  // Only the toast window draws notifications (one stack): a page that makes its own hands it to the core, which sends it there
+  if (role !== "toast" && !isMock) {
+    const { title, body, icon: ic, id } = item;
+    // the sound is this page's (the toast window is not "in front" for the sound rules), so the toast window gets none
+    if (item.sound !== false) sound.play(typeof item.sound === "string" && item.sound ? item.sound : "toast");
+    call("ui.toast", { title, body, icon: ic, sound: false, id }).catch(() => {});
+    return;
+  }
   // The same notification again (the event goes to both sides, a component may pass it
   // along): do not show it twice
   if (item.id !== undefined && item.id !== null && item.id !== "" && showing.some((s) => s.id === String(item.id))) return;
@@ -63,5 +72,8 @@ export function toast(item) {
   showing.push(mine);
   if (item.sound !== false) sound.play(typeof item.sound === "string" && item.sound ? item.sound : "toast");
   mine.timer = setTimeout(() => leave(mine), stayMs(item));
+  // TEMP trace (notification stacking): which page, how many on screen, where this one sits
+  requestAnimationFrame(() => console.info("TOASTDBG page=" + (document.body.dataset.role || "?") + " add '" + (item.title || item.body) + "' count=" + showing.length +
+    " tops=" + [...hostEl().children].map((e) => Math.round(e.getBoundingClientRect().top)).join(",")));
 }
 

@@ -159,12 +159,14 @@ class FocusManager:
     def _set_toast_opacity(self) -> None:
         xid = self._xid["toast"]
         if xid:
+            _log.info("TOASTDBG toast opacity %s (overlay %s)", self._toast_opacity(), self.overlay_mode)
             self._gs.set("_NET_WM_WINDOW_OPACITY", [self._toast_opacity()], window=xid)
 
     def toast_visible(self, on: bool) -> None:
         """Shows or hides the notification layer (its own window, so the overlay's mode, blur and input stay as they are)."""
         xid = self._xid["toast"]
         self._toast_on = bool(on and xid)
+        _log.info("TOASTDBG toast_visible %s (overlay %s)", on, self.overlay_mode)
         if xid:
             self._gs.set("_NET_WM_WINDOW_OPACITY", [self._toast_opacity() if on else 0], window=xid)
             if on:

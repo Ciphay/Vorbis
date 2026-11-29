@@ -909,9 +909,20 @@ class Shell:
         """Notification: show the notification layer as long as it is up (no input, app keeps running). The duration is
         the same that goes to the page with the toast event (Notifications.seconds, limited to 2 to 30 s):
         with a hand-set value outside that, the overlay would otherwise disappear before the fade-in."""
+        self._show_passive(self._toast_seconds() + 0.8)   # plus exit animation
+
+    def _toast_seconds(self) -> float:
         same = getattr(getattr(self.app, "notify", None), "seconds", None)
-        seconds = same() if callable(same) else float(self.config.get("notify.seconds", 5))
-        self._show_passive(seconds + 0.8)   # plus exit animation
+        return same() if callable(same) else float(self.config.get("notify.seconds", 5))
+
+    def ui_toast(self, p: dict) -> None:
+        """A notification a page made itself (Control Center, Home): it goes to the toast window like all the others. Every page keeps
+        its own stack, so two windows drawing notifications would put the second one on top of the first."""
+        item = {k: p[k] for k in ("title", "body", "icon", "sound", "id") if p.get(k) is not None}
+        if not (item.get("title") or item.get("body")):
+            return
+        self.rpc.emit("toast", {**item, "seconds": self._toast_seconds()})
+        self.on_toast(item)
 
     def _show_passive(self, seconds: float) -> None:
         """Keep the notification layer visible for seconds (its own window: no input, the overlay is not involved)."""
@@ -2646,6 +2657,7 @@ class Shell:
             p.get("secret") is True, p.get("learn") is not False))
         rpc.register("ui.open", lambda p: self.ui_open(p.get("screen"), p.get("params"), p.get("handover") is True))
         rpc.register("ui.ready", lambda p: self.ui_ready())
+        rpc.register("ui.toast", lambda p: self.ui_toast(p) or {})
         rpc.register("osk.type", osk_type)
         rpc.register("osk.key", osk_key)
         rpc.register("osk.done", lambda p: self.osk_done(
