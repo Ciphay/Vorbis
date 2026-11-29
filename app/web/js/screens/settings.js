@@ -133,19 +133,23 @@ export function createPageScreen(source) {
     slowTimer = setTimeout(() => {
       if (mine === serial && (fresh || right.loading)) right.setLoading(0, S.setSlow);
     }, SLOW_HINT_MS);
+    const show = (page) => {
+      stopWaiting();
+      shownId = id;
+      pageTitle = (page && page.title) || pageTitle;
+      if (page && page.title && (mode === "single" || (mode === "page" && !source.keepTitle && !source.title))) title.textContent = page.title;
+      right.setRows((page && page.rows) || []);
+      nav.ensure();
+    };
     let page;
     try {
-      page = await source.fetch(id);
+      // fetch(id, early): a page that has its local rows ready before the slow (network) ones calls early({title, rows}) to show them at once
+      page = await source.fetch(id, (early) => { if (early && mine === serial && !closed) show(early); });
     } catch (e) {
       page = { title: "", rows: [lockedRow(e && e.message)] };
     }
     if (mine !== serial || closed) return;
-    stopWaiting();
-    shownId = id;
-    pageTitle = (page && page.title) || pageTitle;
-    if (page && page.title && (mode === "single" || (mode === "page" && !source.keepTitle && !source.title))) title.textContent = page.title;
-    right.setRows((page && page.rows) || []);
-    nav.ensure();
+    show(page);
   }
 
   function categoryRows() {

@@ -236,7 +236,21 @@ function buildRows(entry, detail, extra) {
   }
   rows.push({ id: "resolution", type: "select", label: S.gsResolution, value: o.resolution || "native", hint: S.gsResolutionHint, section: S.gsSectionPicture,
     options: [{ value: "native", label: S.optNative }, { value: "1440p", label: "1440p" }, { value: "1080p", label: "1080p" }] });
-  // Only divisors of the refresh rate take effect (E23): the list comes from perf.get (fpsLimits).
+  // Branches, DLC and libraries of a Steam game come from the network; the last ones seen are kept, so the page can be shown at once (and
+// offline) and the fresh ones replace them when they arrive. localStorage may be missing or full: then there is simply no cache.
+const MANAGE_KEY = "vorbis.gs.manage.";
+function readManage(id) {
+  try {
+    const raw = localStorage.getItem(MANAGE_KEY + id);
+    const data = raw ? JSON.parse(raw) : null;
+    return data && typeof data === "object" ? data : null;
+  } catch (e) { return null; }
+}
+function saveManage(id, manage) {
+  try { localStorage.setItem(MANAGE_KEY + id, JSON.stringify(manage)); } catch (e) { /* no cache */ }
+}
+
+// Only divisors of the refresh rate take effect (E23): the list comes from perf.get (fpsLimits).
   // A different value saved earlier stays visible and can be deselected.
   const limits = (extra.fpsLimits.length ? extra.fpsLimits : [0, 30, 60]).map(Number);
   const current = Number(o.fps_limit) || 0;
@@ -323,25 +337,30 @@ function create(params) {
   let shown = null;                 // entry from the last lib.get (E127: "Logo anpassen" needs image and option)
   return createPageScreen({
     id, title: params.title || S.gsTitle,
-    async fetch() {
+    async fetch(_id, early) {
       const detail = await call("lib.get", { id });
       const entry = detail.entry || {};
       entryTitle = entry.title || entryTitle;
       shown = entry;
-      const extra = { exe: [], fpsLimits: [], manage: null };
+      const extra = { exe: [], fpsLimits: [], manage: readManage(id) };   // the last branches/DLC/libraries known (the network is asked behind)
       if (exeWorks(entry, startWay(entry, detail.choices || {}))) {
         try { extra.exe = (await call("lib.exeCandidates", { id })).candidates || []; } catch (e) { /* without choice */ }
       }
-      if (entry.source === "steam" && (detail.choices || {}).aurelia) {
+      try { extra.fpsLimits = (await call("perf.get")).fpsLimits || []; } catch (e) { /* Vorgabe */ }
+      // Everything above is local. Branches, DLC and libraries come from Steam (the network, a few seconds, nothing offline): the page is
+      // shown first, with the last ones known, and the fresh ones replace them when they arrive.
+      const steamManaged = entry.source === "steam" && (detail.choices || {}).aurelia;
+      if (steamManaged && early) early({ title: entry.title || params.title, rows: buildRows(entry, detail, { ...extra, keepSpots: spotsShown }) });
+      if (steamManaged) {
         try {
           const r = await call("store.manage", { store: "steam", id: String(id).split(":")[1] || "", op: "info" });
           if (r && r.ok) {
             extra.manage = { branches: r.branches || [], branch: r.branch || "", dlc: r.dlc || [],
               libraries: (r.libraries || []).map((l) => ({ ...l, current: l.path === r.current })) };
+            saveManage(id, extra.manage);
           }
-        } catch (e) { /* without management */ }
+        } catch (e) { /* without management (offline): the last known stays */ }
       }
-      try { extra.fpsLimits = (await call("perf.get")).fpsLimits || []; } catch (e) { /* Vorgabe */ }
       const rows = buildRows(entry, detail, { ...extra, keepSpots: spotsShown });
       spotsShown = rows.some((r) => r.id === SPOTS_RESET);
       return { title: entry.title || params.title, rows };
