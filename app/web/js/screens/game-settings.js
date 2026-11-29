@@ -193,6 +193,19 @@ function sizeText(bytes) {
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }
   return n.toLocaleString(undefined, { maximumFractionDigits: i < 2 ? 0 : 1 }) + " " + units[i];
 }
+// Branches, DLC and libraries of a Steam game come from the network; the last ones seen are kept, so the page can be shown at once (and
+// offline) and the fresh ones replace them when they arrive. localStorage may be missing or full: then there is simply no cache.
+const MANAGE_KEY = "vorbis.gs.manage.";
+function readManage(id) {
+  try {
+    const raw = localStorage.getItem(MANAGE_KEY + id);
+    const data = raw ? JSON.parse(raw) : null;
+    return data && typeof data === "object" ? data : null;
+  } catch (e) { return null; }
+}
+function saveManage(id, manage) {
+  try { localStorage.setItem(MANAGE_KEY + id, JSON.stringify(manage)); } catch (e) { /* no cache */ }
+}
 
 function buildRows(entry, detail, extra) {
   const o = entry.options || {};
@@ -236,20 +249,6 @@ function buildRows(entry, detail, extra) {
   }
   rows.push({ id: "resolution", type: "select", label: S.gsResolution, value: o.resolution || "native", hint: S.gsResolutionHint, section: S.gsSectionPicture,
     options: [{ value: "native", label: S.optNative }, { value: "1440p", label: "1440p" }, { value: "1080p", label: "1080p" }] });
-  // Branches, DLC and libraries of a Steam game come from the network; the last ones seen are kept, so the page can be shown at once (and
-// offline) and the fresh ones replace them when they arrive. localStorage may be missing or full: then there is simply no cache.
-const MANAGE_KEY = "vorbis.gs.manage.";
-function readManage(id) {
-  try {
-    const raw = localStorage.getItem(MANAGE_KEY + id);
-    const data = raw ? JSON.parse(raw) : null;
-    return data && typeof data === "object" ? data : null;
-  } catch (e) { return null; }
-}
-function saveManage(id, manage) {
-  try { localStorage.setItem(MANAGE_KEY + id, JSON.stringify(manage)); } catch (e) { /* no cache */ }
-}
-
 // Only divisors of the refresh rate take effect (E23): the list comes from perf.get (fpsLimits).
   // A different value saved earlier stays visible and can be deselected.
   const limits = (extra.fpsLimits.length ? extra.fpsLimits : [0, 30, 60]).map(Number);
