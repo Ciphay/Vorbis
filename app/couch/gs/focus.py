@@ -102,6 +102,7 @@ class FocusManager:
         self._foreground: int | None = None    # app that, according to Gamescope, is in front
         self._mru: list[int] = []              # those brought to the front last, first
         self._xid = {"home": 0, "overlay": 0, "toast": 0}
+        self._toast_on = False                  # the notification window is drawn (its opacity is up)
         self._listeners: list[Callable[[], None]] = []
         # app_id -> programs whose windows stay hidden (spec.hide_windows, E94); the core defines
         self.hide_windows: Callable[[int], tuple] | None = None
@@ -155,6 +156,7 @@ class FocusManager:
     def toast_visible(self, on: bool) -> None:
         """Shows or hides the notification layer (its own window, so the overlay's mode, blur and input stay as they are)."""
         xid = self._xid["toast"]
+        self._toast_on = bool(on and xid)
         if xid:
             self._gs.set("_NET_WM_WINDOW_OPACITY", [OPAQUE if on else 0], window=xid)
             if on:
@@ -360,8 +362,16 @@ class FocusManager:
             # Always both things together: opacity 0 alone leaves the keyboard with the invisible overlay
             # (01 3.1). Order such that it is never invisible while holding the input.
             if shown:
+                # Gamescope picks one of the STEAM_OVERLAY windows that cover the screen: the most opaque, and on a tie the later one (the
+                # toast). A notification still on screen would win and the overlay would show only its blur, so it goes first...
+                hid_toast = self._toast_on
+                if hid_toast:
+                    self.toast_visible(False)
                 self._gs.set("_NET_WM_WINDOW_OPACITY", [OPAQUE], window=xid)
                 self._gs.set("STEAM_INPUT_FOCUS", [1 if grab else 0], window=xid)
+                if hid_toast:
+                    # ...and Gamescope looks again only when a tag changes, not an opacity: write the overlay's tag again (same as toast_visible)
+                    self._gs.set("STEAM_OVERLAY", [1], window=xid)
             else:
                 self._gs.set("STEAM_INPUT_FOCUS", [0], window=xid)
                 self._gs.set("_NET_WM_WINDOW_OPACITY", [0], window=xid)
