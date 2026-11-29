@@ -139,6 +139,23 @@ class ForeignSoundTests(unittest.TestCase):
         self.assertEqual(sorted(audio.muted), ["s100", "s200"], "the apps the console started are still silenced")
 
 
+class ForeignFrontTests(unittest.TestCase):
+    def test_an_unrecognised_app_in_front_gets_its_streams_open_and_at_full_volume(self):
+        restored = []
+        audio = SimpleNamespace(
+            state=lambda fresh=False: {"app_streams": [
+                {"serial": "7", "pid": 9999, "pids": [9999], "flatpak": "", "mute": True, "volume": 1.0},
+                {"serial": "8", "pid": 9998, "pids": [9998], "flatpak": "", "mute": False, "volume": 0.3},
+                {"serial": "9", "pid": 9997, "pids": [9997], "flatpak": "", "mute": False, "volume": 1.0}]},
+            restore_streams=lambda serials: restored.extend(serials))
+        running = [SimpleNamespace(entry_id="app:x", app_id=11, exited=False, reaper_pid=100)]
+        app = SimpleNamespace(procs=SimpleNamespace(running=lambda: running, pids_of=lambda r: {100}))
+        state = SimpleNamespace(bg_muted={})
+        os.environ.pop("COUCH_WINDOWED", None)
+        ws._mute_foreign(SimpleNamespace(), audio, state, app, {11}, {11})
+        self.assertEqual(sorted(restored), ["7", "8"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -452,7 +452,8 @@ def _mute_foreign(wiring: Any, audio: Any, p: Any, app: Any, front: set, live: s
         serials = p.bg_muted.pop(FOREIGN, [])
         for s in foreign:
             serial = str(s.get("serial") or "")
-            if s.get("mute") and serial not in serials:
+            quiet = float(s["volume"] if s.get("volume") is not None else 1.0) < 0.995
+            if (s.get("mute") or quiet) and serial not in serials:
                 serials.append(serial)
         if serials:
             audio.restore_streams(serials)
