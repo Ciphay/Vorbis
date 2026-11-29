@@ -35,7 +35,7 @@ PURCHASE_WATCH_S = 20 * 60      # how long after "Buy" to check whether the game
 PURCHASE_STEP_S = 10.0
 MSG_NO_SHOP = "This store isn't available right now."     # store.* with a shop that has no part of its own
 STATES = {"queued": "Waiting",
-          "downloading": "Downloading", "cancelling": "Cancelling …", "removing": "Uninstalling …"}
+          "downloading": "Installing …", "cancelling": "Cancelling …", "removing": "Uninstalling …"}
 # Order under Downloads; launcher shops afterwards (E100: itch.io after Epic)
 STORE_ORDER = {"steam": 0, "gog": 1, "epic": 2, "itch": 3}
 

@@ -29,9 +29,9 @@ _log = log.get("store.aurelia")
 STEP_S = 1.0
 PUBLISH_S = 1.0
 SAVE_S = 2.0
-VERIFY_HOLD_S = 0.8            # how long a finished check stays on screen (at 100 %) before "Downloading"
+VERIFY_HOLD_S = 0.8            # how long a finished check stays on screen (at 100 %) before "Installing"
 OP_TEXT = {"verify": "Verifying …", "move": "Moving …"}
-STATES = {"queued": "Waiting", "downloading": "Downloading", "cancelling": "Cancelling …",
+STATES = {"queued": "Waiting", "downloading": "Installing …", "cancelling": "Cancelling …",
           "removing": "Uninstalling …", "pausing": "Pausing …", "paused": "Paused"}
 
 

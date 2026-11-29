@@ -161,4 +161,4 @@ class VerifyingTests(unittest.TestCase):
             d.publish()
         finally:
             ws.publish_jobs = real
-        self.assertEqual([j["text"] for j in published], ["Verifying …", "Downloading"])
+        self.assertEqual([j["text"] for j in published], ["Verifying …", "Installing …"])
