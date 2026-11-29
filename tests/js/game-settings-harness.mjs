@@ -9,7 +9,7 @@ const sandbox = {
   call: async (m, p) => {
     calls.push(m);
     if (m === "lib.get") return { entry: { id: "steam:1", title: "G", source: "steam", options: {}, kind: "game" }, choices: { aurelia: true }, globals: {} };
-    if (m === "store.manage") { await new Promise((r) => setTimeout(r, 300)); return { ok: true, branches: ["public"], branch: "public", dlc: [], libraries: [], current: "" }; }
+    if (m === "store.manage") { await new Promise((r) => setTimeout(r, 300)); return process.argv[3] === "offline" ? { ok: true, branches: [], branch: "", dlc: [], libraries: [], current: "" } : { ok: true, branches: ["public"], branch: "public", dlc: [{ id: 5, name: "D", size: 1, enabled: true }], libraries: [], current: "" }; }
     if (m === "perf.get") return { fpsLimits: [30, 60] };
     return {};
   },
@@ -21,7 +21,8 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(src, sandbox);
 const screen = sandbox.__screen.create({ id: "steam:1", title: "G" });
+if (process.argv[4]) store.set("vorbis.gs.manage.steam:1", process.argv[4]);
 const early = [];
 const t0 = Date.now();
 const page = await screen.source.fetch("steam:1", (p) => early.push([Date.now() - t0, p.rows.length]));
-console.log(JSON.stringify({ earlyAt: early[0] && early[0][0], earlyRows: early[0] && early[0][1], finalRows: page.rows.length, finalAt: Date.now() - t0, cached: store.size, calls }));
+console.log(JSON.stringify({ earlyAt: early[0] && early[0][0], earlyRows: early[0] && early[0][1], finalRows: page.rows.length, finalAt: Date.now() - t0, cached: store.size, saved: store.get("vorbis.gs.manage.steam:1") || null, calls }));

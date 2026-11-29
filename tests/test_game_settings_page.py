@@ -23,6 +23,21 @@ class GameSettingsPageTest(unittest.TestCase):
         self.assertEqual(out["cached"], 1, "the last known branches/DLC were not kept")
         self.assertEqual(out["calls"], ["lib.get", "perf.get", "store.manage"])
 
+    def run_page(self, *extra):
+        r = subprocess.run(["node", HARNESS, PAGE, *extra], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout.strip().splitlines()[-1])
+
+    def test_an_empty_answer_from_an_offline_daemon_does_not_wipe_the_cached_branches_and_dlc(self):
+        cached = json.dumps({"branches": ["public", "beta"], "branch": "public", "dlc": [{"id": 5, "name": "D"}], "libraries": []})
+        out = self.run_page("offline", cached)
+        self.assertEqual(json.loads(out["saved"]), json.loads(cached), "the cache was overwritten with an empty answer")
+
+    def test_a_real_answer_replaces_the_cache(self):
+        cached = json.dumps({"branches": ["old"], "branch": "old", "dlc": [], "libraries": []})
+        out = self.run_page("online", cached)
+        self.assertEqual(json.loads(out["saved"])["branches"], ["public"])
+
 
 if __name__ == "__main__":
     unittest.main()

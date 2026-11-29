@@ -353,10 +353,15 @@ function create(params) {
       if (steamManaged) {
         try {
           const r = await call("store.manage", { store: "steam", id: String(id).split(":")[1] || "", op: "info" });
-          if (r && r.ok) {
+          // An offline daemon answers "ok" with no branches and no DLC: that is "nothing known", not "nothing exists", so it never replaces
+          // what was cached (the libraries are local and always valid)
+          const nothing = !(r && (r.branches || []).length) && !(r && (r.dlc || []).length);
+          if (r && r.ok && !(nothing && extra.manage && ((extra.manage.branches || []).length || (extra.manage.dlc || []).length))) {
             extra.manage = { branches: r.branches || [], branch: r.branch || "", dlc: r.dlc || [],
               libraries: (r.libraries || []).map((l) => ({ ...l, current: l.path === r.current })) };
             saveManage(id, extra.manage);
+          } else if (r && r.ok && extra.manage) {
+            extra.manage = { ...extra.manage, libraries: (r.libraries || []).map((l) => ({ ...l, current: l.path === r.current })) };
           }
         } catch (e) { /* without management (offline): the last known stays */ }
       }
