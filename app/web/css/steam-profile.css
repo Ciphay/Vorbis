@@ -1,6 +1,7 @@
 /* Steam sign-in modal (components/steam-login.js): name and password left, QR right, like Steam's own */
 .ac-login { display: grid; grid-template-columns: minmax(0, 1fr) 28rem; gap: 1.6rem 6rem; align-items: start; padding: 1.4rem 0 .6rem; width: 100%; }
 .ac-login-left, .ac-login-right { display: flex; flex-direction: column; gap: 1rem; }
+.ac-login-left { gap: 2.2rem; }                        /* room for the focus ring (it reaches .6rem outside the field) between fields, labels and buttons */
 .ac-login-right { align-items: center; }                 /* the QR heading is centred above the code */
 .ac-login-right .ac-login-label { text-align: center; }
 .ac-login-label { white-space: nowrap; font-size: var(--fs-caption); font-weight: 700; text-transform: uppercase; color: var(--c-text-2); }
@@ -14,7 +15,7 @@
 .ac-login-status-row:has(.ac-login-status:empty) { display: none; }
 /* Sign in / Cancel are part of the content (under the password field): the dialog's own button row stays empty */
 .dialog:has(.ac-login) .dialog-buttons { display: none; }
-.ac-login-actions { display: flex; gap: 1.2rem; margin-top: 1rem; }
+.ac-login-actions { display: flex; gap: 1.2rem; margin-top: 1.4rem; }
 .ac-action { flex: 1 1 0; max-width: none; width: auto; min-width: 0; box-sizing: border-box; }
 .ac-login-status { font-size: var(--fs-value); line-height: var(--lh-value); color: var(--c-text-2); text-align: center; min-height: var(--lh-value); }
 
