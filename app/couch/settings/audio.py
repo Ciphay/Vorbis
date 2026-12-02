@@ -613,7 +613,11 @@ class AudioService:
         if not m:
             return
         kind, what = m.group(1), m.group(2)
-        if what not in ("sink", "source", "card", "server"):
+        # A NEW sound stream also counts: the pass that opens the stream of the app in front has to see it (PipeWire gives the first stream
+        # of an app that was silenced before back as muted). Not "change" or "remove" of a stream: our own mute and volume writes would loop.
+        if what == "sink-input" and kind == "new":
+            pass
+        elif what not in ("sink", "source", "card", "server"):
             return
         self.invalidate()
         # Sink came/went or card changed (HDMI port gets its ELD): choose the TV
