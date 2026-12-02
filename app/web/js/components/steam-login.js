@@ -104,10 +104,10 @@ export async function openSteamLogin() {
 
   const formView = h("div.ac-login",
     h("div.ac-login-left",
-      h("div.ac-login-label.is-blue", { text: S.acLoginByName }), userBtn,
+      h("div.ac-login-label", { text: S.acLoginByName }), userBtn,
       h("div.ac-login-label", { text: S.acLoginPassLabel }), passBtn,
       h("div.ac-login-actions", signIn, cancelBtn)),
-    h("div.ac-login-right", h("div.ac-login-label.is-blue", { text: S.acLoginByQr }), qrBox),
+    h("div.ac-login-right", h("div.ac-login-label", { text: S.acLoginByQr }), qrBox),
     h("div.ac-login-status-row", status));
   // While Steam waits for the approval on the phone (after the password, or after the QR was scanned) the modal shows only this
   const approveCancel = h("div.btn.is-secondary.ac-approve-cancel", { "data-focus": true }, h("span.btn-label", { text: S.cancel }));

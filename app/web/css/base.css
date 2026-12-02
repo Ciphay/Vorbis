@@ -35,9 +35,11 @@ img { display: block; }
 /* ------------------------------------------------------------------ Fokusring (07 Abschnitt 10.3) */
 [data-focus] { position: relative; }
 .is-focus::after, .is-held::after {
-  content: ""; position: absolute; inset: calc(-1 * var(--ring-o, var(--ring-out)));
+  /* The ring is a band of whole pixels: rem is fractional on most screens (9.46 px on a 1022 px high view), and WebKit snaps the ring's box
+     and the inner edge of its mask separately, so a fractional band came out 3 px at the top and 2 px at the bottom ("cut off below") */
+  content: ""; position: absolute; inset: calc(-1 * round(var(--ring-o, var(--ring-out)), 1px));
   border-radius: calc(var(--r, var(--menu-r)) + var(--ring-o, var(--ring-out)));
-  padding: var(--ring-w); pointer-events: none; z-index: var(--z-head);
+  padding: round(var(--ring-w), 1px); pointer-events: none; z-index: var(--z-head);
   background: conic-gradient(from var(--ring-angle), var(--c-ring-a), var(--c-ring-b), var(--c-ring-c), var(--c-ring-b), var(--c-ring-a));
   -webkit-mask: var(--g-mask) content-box, var(--g-mask); -webkit-mask-composite: xor;
   mask: var(--g-mask) content-box exclude, var(--g-mask);

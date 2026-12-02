@@ -236,8 +236,8 @@ body[data-role="overlay"] .menu { background: var(--c-menu-solid); }
 .ov-web-frame { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 22px; }
 /* The ring is that of .is-focus::after (base.css), with its own rule: nav.js removes .is-focus from everything that is not its focus */
 .ov-web-frame::after {
-  content: ""; position: absolute; inset: calc(-1 * var(--ring-out)); border-radius: calc(22px + var(--ring-out));
-  padding: var(--ring-w); pointer-events: none;
+  content: ""; position: absolute; inset: calc(-1 * round(var(--ring-out), 1px)); border-radius: calc(22px + var(--ring-out));
+  padding: round(var(--ring-w), 1px); pointer-events: none;
   background: conic-gradient(from var(--ring-angle), var(--c-ring-a), var(--c-ring-b), var(--c-ring-c), var(--c-ring-b), var(--c-ring-a));
   -webkit-mask: var(--g-mask) content-box, var(--g-mask); -webkit-mask-composite: xor;
   mask: var(--g-mask) content-box exclude, var(--g-mask);
