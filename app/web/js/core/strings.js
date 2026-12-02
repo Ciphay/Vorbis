@@ -478,6 +478,8 @@ const EN = {
   // Store (E68)
   stTitle: "Store",
   stTileHint: "Find, buy and install games",
+  stSignInTitle: "Sign in to Steam",
+  stSignInHint: "Your games show up here once you sign in.",
   stTabs: { specials: "Deals", top_sellers: "Top sellers", new_releases: "New", coming_soon: "Coming soon", search: "Search", owned: "My games" },
   stStores: { steam: "Steam" },
   installWhere: "Install “{title}” to …",

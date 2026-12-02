@@ -28,6 +28,8 @@ import { toast } from "../components/toast.js";
 import { installJobFor } from "../components/install-progress.js";
 import { activateEntry, openEntryMenu, openPowerMenu, isRunning, closeEntry, desktopMode, uiOpenedRecently } from "../components/entry-actions.js";
 import { createWidgetBar } from "../components/widgets.js";
+import { STEAM_LOGIN_ID, withSteamLoginTile } from "../components/steam-tile.js";
+import { openSteamLogin } from "../components/steam-login.js";
 import { ensureTrophyScreens, forgetTrophies } from "../components/trophies.js";
 
 const JUMP = 5;                   // L2/R2 jump by five entries
@@ -59,7 +61,7 @@ function installTile() {
 }
 
 function create() {
-  const state = { area: "games", hubOpen: false, loaded: false, shown: null, failed: 0, failCode: "",
+  const state = { area: "games", hubOpen: false, loaded: false, shown: null, failed: 0, failCode: "", steamOut: false, lastLists: null,
     orders: { games: [], apps: [], media: [] }, hiddenTiles: new Set(), moving: null, focusPending: false };
   const rows = {};
   let labelTimer = null;
@@ -124,8 +126,22 @@ function create() {
 
   const row = () => rows[state.area];
 
+  // Is Steam signed in? (light and local; known false = Aurelia is not there, nothing to sign in to). Asked at the start and after every
+  // account change; the row is built again only when the answer changes.
+  async function refreshSteam() {
+    let out = false;
+    try {
+      const r = await call("accounts.steam.state");
+      out = !!(r && r.known && !r.signedIn);
+    } catch (e) { out = false; }
+    if (out === state.steamOut) return;
+    state.steamOut = out;
+    if (state.lastLists) setRows(state.lastLists.games, state.lastLists.apps);
+  }
+
   function activate(entry) {
-    if (entry.id === LIBRARY_TILE.id) router.go("library");
+    if (entry.id === STEAM_LOGIN_ID) openSteamLogin().then(() => refreshSteam());
+    else if (entry.id === LIBRARY_TILE.id) router.go("library");
     else if (entry.id === INSTALL_TILE.id) router.go("installer");
     else if (entry.id === FILES_TILE.id) router.go("explorer");
     else if (entry.id === STORE_TILE.id) router.go("store");
@@ -208,7 +224,10 @@ function create() {
 
   function setRows(games, apps) {
     // Store at the far left (request 2026-10-19), Install and Library at the end
-    const list = [STORE_TILE, ...apps.filter(inGames), ...ordered(games, state.orders.games, true), installTile(), LIBRARY_TILE];
+    state.lastLists = { games, apps };
+    // Until Steam is signed in there are no games: the row starts with the Steam block that opens the sign-in
+    const list = withSteamLoginTile([STORE_TILE, ...apps.filter(inGames), ...ordered(games, state.orders.games, true), installTile(), LIBRARY_TILE],
+      state.steamOut, SYSTEM);
     const first = list.findIndex((e) => e.kind === "game");
     let last = -1;
     list.forEach((e, i) => { if (e.kind === "game") last = i; });
@@ -534,6 +553,7 @@ function create() {
       else load();
     } else if (event === "app.changed") refreshRunning();
     else if (event === "home.changed") load();               // E141: tile hidden or shown again
+    else if (event === "accounts.steam.profile.changed") refreshSteam();     // signed in or out
     else if (event === "state" && payload && ("running" in payload || "foreground" in payload)) {
       refreshRunning();
       if ("foreground" in payload) onForeground(payload.foreground);
@@ -570,6 +590,7 @@ function create() {
   paintNote();
 
   load();
+  refreshSteam();
   storeArt();
   storeCards();
   return {

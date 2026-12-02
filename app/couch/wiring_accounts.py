@@ -3,6 +3,7 @@
 RPC:
     accounts.steam.profile {}                       -> signed_out() | build_local(...); the web part follows as the event
                                                        accounts.steam.profile.web {steamId, level?, hours2w?}
+    accounts.steam.state {}                         -> {known, signedIn}   (light: is Steam signed in? the Home shows a sign-in block until it is)
     accounts.steam.canSwitch {}                     -> {ok} | {ok: False, message}
     accounts.steam.login.start {mode, username?, password?} -> {ok, message?}   (mode "qr" | "password")
     accounts.steam.login.input {text}               (a Steam Guard code)
@@ -244,6 +245,14 @@ class AccountsPart:
             self._queue_refresh()
         return local
 
+    def state(self, params: dict | None = None) -> dict:
+        """Is Steam signed in? A light local question (Aurelia's own account, no network) for the Home: until it is, the games row shows a
+        block with the Steam logo that opens the sign-in. known False: Aurelia is not there (nothing to sign in to)."""
+        if not self._binary():
+            return {"known": False, "signedIn": False}
+        me = self._json("account")
+        return {"known": True, "signedIn": isinstance(me, dict) and bool(me.get("steam_id"))}
+
     def _profile_path(self) -> str:
         return os.path.join(paths.cache_dir(), "steam-profile.json")
 
@@ -349,6 +358,7 @@ def extend(wiring: Any) -> None:
 
     rpc = app.rpc
     rpc.register("accounts.steam.profile", bg(part.profile))
+    rpc.register("accounts.steam.state", bg(part.state))
     rpc.register("accounts.steam.canSwitch", bg(lambda p: part.can_switch()))
     rpc.register("accounts.steam.login.start", bg(part.login_start))
     rpc.register("accounts.steam.qr", bg(part.qr))

@@ -480,6 +480,8 @@ export const DE = {
   // Store (E68)
   stTitle: "Store",
   stTileHint: "Spiele finden, kaufen und installieren",
+  stSignInTitle: "Bei Steam anmelden",
+  stSignInHint: "Deine Spiele erscheinen hier, sobald du dich anmeldest.",
   stTabs: { specials: "Angebote", top_sellers: "Topseller", new_releases: "Neu", coming_soon: "Bald verfügbar", search: "Suche", owned: "Meine Spiele" },
   stStores: { steam: "Steam" },
   installWhere: "„{title}“ installieren auf …",
