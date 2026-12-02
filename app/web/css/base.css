@@ -8,6 +8,7 @@ body {
 }
 body[data-role="home"] { background: var(--c-bg); }
 html.is-installer body { cursor: default; }
+html.has-mouse, html.has-mouse body, html.has-mouse [data-focus] { cursor: default; }        /* the mouse is in use (core/pointer.js) */
 img { display: block; }
 [hidden] { display: none !important; }
 

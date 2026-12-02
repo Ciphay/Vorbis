@@ -12,12 +12,23 @@ function sendPad(button) {
   else notify("input.inject", { button });
 }
 
+const MOUSE_REST_MS = 5000;          // the cursor hides this long after the mouse stops
+
 export function enablePointer() {
   const focusable = (e) => {
     const el = e.target && e.target.closest ? e.target.closest("[data-focus]") : null;
     return el && nav.isFocusable(el) ? el : null;
   };
+  // The console UI hides the cursor (cursor: none); while the mouse is really used it is shown, and it hides again when the mouse rests
+  const root = document.documentElement;
+  let restTimer = null;
+  const showCursor = () => {
+    root.classList.add("has-mouse");
+    clearTimeout(restTimer);
+    restTimer = setTimeout(() => root.classList.remove("has-mouse"), MOUSE_REST_MS);
+  };
   document.addEventListener("mousemove", (e) => {
+    if (e.movementX || e.movementY) showCursor();
     const el = focusable(e);
     if (el && el !== nav.current) nav.focus(el, { pointer: true });
   }, true);
