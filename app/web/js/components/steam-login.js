@@ -1,10 +1,3 @@
-// Steam sign-in modal (Settings › Connected accounts › Steam › Switch account / Sign in), laid out like Steam's own:
-// account name and password on the left, the QR code on the right. The QR sign-in starts as soon as the modal opens;
-// pressing "Sign in" with a name and password replaces it with the password sign-in (and the QR comes back if that fails).
-// The core runs `aurelia --json login` (wiring_accounts.py); this modal only follows its events:
-//   accounts.steam.login {step: "qr" | "scanned" | "waiting" | "guard" | "done" | "failed"}
-// Steam Guard is asked only when Steam asks: "Approve on your phone" (waiting) or a typed code (on-screen keyboard).
-// Circle / Cancel closes the modal and ends a running sign-in; the account that was signed in stays as it is.
 import { h } from "../core/dom.js";
 import { call, on } from "../core/bridge.js";
 import { S } from "../core/strings.js";
@@ -22,7 +15,6 @@ async function qrSvg(url) {
 
 const field = (label) => h("div.btn.is-secondary.ac-field", { "data-focus": true }, h("span.btn-label.ell", { text: label }));
 
-// Resolves true when a sign-in finished (the profile screen reloads itself from accounts.steam.profile.changed).
 export async function openSteamLogin() {
   const can = await call("accounts.steam.canSwitch").catch(() => null);
   if (!can || !can.ok) {
@@ -31,16 +23,15 @@ export async function openSteamLogin() {
   }
   let username = "";
   let password = "";
-  let mode = "qr";                    // which sign-in is running
-  let ended = false;                  // the modal is over: late answers must not be sent
-  let qrSeq = 0;                      // the QR drawn last is the one of the newest event
+  let mode = "qr";
+  let ended = false;
+  let qrSeq = 0;
   const handle = {};
 
-  const status = h("div.ac-login-status");            // only for what happens (scanned, approve, errors), empty otherwise
+  const status = h("div.ac-login-status");
   const qrBox = h("div.ac-login-qrbox", h("span.skel-bar", { style: "--skel-w:100%;height:28rem" }));
   const userBtn = field(S.acLoginUserPlaceholder);
   const passBtn = field(S.acLoginPassPlaceholder);
-  // Sign in and Cancel sit under the password field, next to the QR code
   const signIn = h("div.btn.ac-action", { "data-focus": true }, h("span.btn-label", { text: S.acLoginSignIn }));
   const cancelBtn = h("div.btn.is-secondary.ac-action", { "data-focus": true }, h("span.btn-label", { text: S.cancel }));
   const refresh = () => {
@@ -98,7 +89,7 @@ export async function openSteamLogin() {
     else if (ev.step === "failed") {
       showForm();
       if (ev.error !== "cancelled") status.textContent = ev.message || S.acLoginFailedTitle;
-      setTimeout(() => { if (!ended) begin("qr"); }, 1200);          // the QR is always there again
+      setTimeout(() => { if (!ended) begin("qr"); }, 1200);
     }
   });
 
@@ -109,7 +100,6 @@ export async function openSteamLogin() {
       h("div.ac-login-actions", signIn, cancelBtn)),
     h("div.ac-login-right", h("div.ac-login-label", { text: S.acLoginByQr }), qrBox),
     h("div.ac-login-status-row", status));
-  // While Steam waits for the approval on the phone (after the password, or after the QR was scanned) the modal shows only this
   const approveCancel = h("div.btn.is-secondary.ac-approve-cancel", { "data-focus": true }, h("span.btn-label", { text: S.cancel }));
   approveCancel.addEventListener("press", () => call("accounts.steam.login.cancel"));
   const approveView = h("div.ac-approve", h("div.ac-approve-title", { text: S.acLoginApproveTitle }),

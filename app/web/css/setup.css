@@ -1,8 +1,3 @@
-/* Setup wizard (E105, part P5), setup-* screens. Skeleton from createListScreen
-   (css/installer.css .flow), here as a column: title, subline (S1), intro, below it the list and
-   right column, which fill the rest of the height. The intro wraps instead of being truncated.
-   Buttons bottom right as in the archive installer, with a footer to the left of them.
-   Numeric values only in tokens.css (block E105-setup). */
 .flow.setup { display: flex; flex-direction: column; padding: var(--setup-pad-top) 0 var(--setup-pad-bottom); }
 .flow.setup > .flow-title { position: static; flex: none; margin-left: var(--m-head); }
 .setup-crumb { position: absolute; left: var(--m-head); top: var(--set-crumb-top); max-width: var(--set-title-w);
@@ -12,14 +7,12 @@
 .flow.setup > .flow-sub { position: static; flex: none; margin: var(--setup-lead-gap) 0 0 var(--m-head); max-width: var(--setup-lead-w);
   white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 
-/* Step indicator top right (seven bars: done, current, open) */
 .setup-steps { position: absolute; right: var(--m-content); top: calc(var(--set-crumb-top) + (var(--lh-caption) - var(--setup-dot-h)) / 2);
   display: flex; gap: var(--setup-dot-gap); }
 .setup-steps > i { width: var(--setup-dot-w); height: var(--setup-dot-h); border-radius: var(--setup-dot-r); background: var(--c-setup-dot); }
 .setup-steps > i.is-done { background: var(--c-setup-dot-done); }
 .setup-steps > i.is-now { background: var(--c-setup-dot-now); }
 
-/* List (and right column) below the intro down to above the button row; list text at x=172 */
 .setup-body { flex: 1 1 0; min-height: 0; display: flex; gap: var(--setup-side-gap);
   margin: var(--setup-body-gap) calc(var(--m-content) - var(--row-pad)) 0; }
 .flow.setup .flow-list { position: relative; left: auto; top: auto; flex: 1 1 0; min-width: 0; width: auto; }
@@ -27,7 +20,6 @@
 .flow.setup .flow-list .rows { height: 100%; }
 .flow.setup .flow-scroll { left: auto; right: 0; top: 0; }
 
-/* Right column (S7: total and warning, S9: what is missing, tips): wrapping text, ends at x=1748 */
 .setup-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--setup-tip-gap);
   padding: var(--setup-side-pad) var(--row-pad) 0 0; }
 .setup-side-title { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-3); }
@@ -36,10 +28,8 @@
 .setup-fact-label { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--c-text-2); overflow-wrap: anywhere; }
 .setup-fact-value { font-size: var(--fs-body); line-height: var(--lh-body); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
-/* S8: overall progress below the subline, as wide as the content */
 .flow.setup > .setup-overall { flex: none; height: var(--prog-bar-h); border-radius: var(--prog-bar-r); margin: var(--setup-lead-gap) var(--m-head) 0 var(--m-head); }
 
-/* Button row: footer on the left (selection, hint), buttons on the right, main button at the far right */
 .setup-bar { position: absolute; left: var(--m-content); right: var(--m-content); bottom: var(--flow-btn-bottom);
   display: flex; align-items: center; justify-content: flex-end; gap: var(--setup-side-gap); }
 .setup-foot { flex: 1 1 0; min-width: 0; max-width: var(--setup-foot-w); margin-right: auto;
@@ -47,11 +37,9 @@
 .setup-actions { flex: none; display: flex; gap: var(--btn-gap); }
 .setup-actions > .btn { min-width: var(--btn-w); }
 
-/* Warnings in the list: "Flatpak fehlt" (S1), "Zu wenig Platz …" (S7) */
 .flow.setup .row[data-row-id="flatpak"] .row-label, .flow.setup .row[data-row-id="flatpak"] .row-icon,
 .flow.setup .row[data-row-id="nospace"] .row-label, .flow.setup .row[data-row-id="nospace"] .row-icon { color: var(--c-setup-warn); }
 
-/* System installer: the "connect your controller" screen (screens/osinstall.js): a big icon, centred above the buttons */
 .osi-padbox { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2rem; color: var(--c-text-2); text-align: center; }
 .osi-padbox .osi-padicon { width: 46rem; height: 46rem; }
 .osi-padbox .osi-padcap { font-size: var(--fs-title, var(--fs-value)); line-height: var(--lh-value); color: var(--c-text); }

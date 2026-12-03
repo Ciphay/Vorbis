@@ -1,9 +1,4 @@
 #!/usr/bin/bash
-# couch-switch-desktop - switch the machine from the Game Mode session to the desktop session.
-# SteamOS has `steamosctl switch-to-desktop-mode`; on CachyOS/Bazzite-like systems the same job is done by
-# /usr/lib/steamos/steam-set-session (through pkexec, allowed without a password by steamos-polkit-helpers).
-# Never needs the Steam client. Exit code 0 = switch requested.
-# On Vorbis OS (the distribution) the switch is vorbis-session-select, which sets the SDDM session and ends the game mode session.
 if command -v vorbis-session-select >/dev/null 2>&1; then
   exec vorbis-session-select plasma
 fi
@@ -13,11 +8,9 @@ fi
 setter=/usr/lib/steamos/steam-set-session
 [[ -x "$setter" ]] || { echo "couch-switch-desktop: $setter missing" >&2; exit 1; }
 pkexec "$setter" plasma.desktop || exit $?
-# Unhide controllers that Steam hid, as steamos-session-select does
 if [[ -e /dev/input/.hidden ]]; then
   pkexec mv /dev/input/.hidden/* /dev/input 2>/dev/null
   pkexec rm -r /dev/input/.hidden 2>/dev/null
 fi
-# Ending the Game Mode session makes the display manager start the session that was just selected
 systemctl --user stop gamescope-session.target
 exit 0

@@ -18,7 +18,6 @@ def _empty(error: str) -> dict:
     """Empty state with error text; every list new (otherwise every error case would share the one from EMPTY)."""
     return {**EMPTY, **{k: [] for k, v in EMPTY.items() if isinstance(v, list)}, "error": error}
 
-# USB audio of the controllers (DualSense, DualShock 4): never offer, never choose on its own
 _PAD_NAME = re.compile(r"wireless controller|dualsense|dualshock", re.I)
 _SONY = "0x054c"
 
@@ -93,16 +92,10 @@ def parse_pw_dump(text: str) -> dict:
                         "mute": bool(pr.get("mute"))})
             continue
         if cls == "Stream/Output/Audio":
-            # sound streams of the apps with the process behind them (E137: sound of a paused game muted)
             pr = _dict((_list(_dict(info.get("params")).get("Props")) or [{}])[0])
             client = clients.get(p.get("client.id"), {})
-            # Two numbers, both kept: pipewire.sec.pid is who connected to PipeWire (for a portal client the real process, but for every
-            # Pulse client the pipewire-pulse server itself), application.process.id is what the app says about itself (the real one for a
-            # game under Proton; inside a Flatpak sandbox it can be a number of the sandbox). A stream belongs to an app if either matches.
             sec, own_pid = client.get("pipewire.sec.pid"), client.get("application.process.id") or p.get("application.process.id")
             pids = [v for v in (own_pid, sec) if isinstance(v, int)]
-            # A Flatpak app shows no process number we know; the portal names the app instead (rocks.shy.VacuumTube), and the console starts
-            # such an app with `flatpak run ... <that id>`
             flatpak = str(client.get("pipewire.access.portal.app_id") or p.get("pipewire.access.portal.app_id") or "")
             others.append({"serial": str(p.get("object.serial") or ""),
                            "pid": pids[0] if pids else None, "pids": pids, "flatpak": flatpak, "mute": bool(pr.get("mute")),
@@ -114,7 +107,6 @@ def parse_pw_dump(text: str) -> dict:
         dev = _dict(devices.get(p.get("device.id")))
         dinfo = _dict(dev.get("info"))
         dprops = _dict(dinfo.get("props"))
-        # active route of this node (port name and, for HDMI, the display name)
         route = next((r for r in _list(_dict(dinfo.get("params")).get("Route"))
                       if isinstance(r, dict) and r.get("device") == p.get("card.profile.device")), {})
         rinfo = _kv(route.get("info"))
@@ -154,7 +146,6 @@ def parse_pw_dump(text: str) -> dict:
                 "card": card, "port": r["name"], "available": r.get("available") or "unknown",
                 "product_name": info.get("device.product.name"),
                 "profiles": names, "active_profile": active, "stereo_profile": stereo,
-                # this is the name of the sink as soon as the stereo profile of this port is active
                 "stereo_sink": (card.replace("alsa_card.", "alsa_output.", 1) + "." + stereo.split(":", 1)[1])
                 if stereo and card else None,
             })
@@ -167,9 +158,8 @@ def parse_pw_dump(text: str) -> dict:
             "app_streams": others, "error": ""}
 
 
-# E104: the app id from couch.APP_ID (own sound streams)
 OWN_APP_IDS = (APP_ID,)
-OWN_NAMES = ("Vorbis OS", "couch")         # "couch" bis 2026-10-19
+OWN_NAMES = ("Vorbis OS", "couch")
 
 
 def is_own_stream(props: dict) -> bool:

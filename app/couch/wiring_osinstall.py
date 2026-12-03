@@ -20,7 +20,6 @@ from .osinstall import disks as disks_mod, engine, fake, hardware, plan as plan_
 
 _log = log.get("wiring.osinstall")
 
-# code, name (in its own language), locale, keyboard, default time zone
 LANGUAGES = (
     ("en", "English", "en_US.UTF-8", "us", "America/New_York"),
     ("pt_BR", "Português (Brasil)", "pt_BR.UTF-8", "br-abnt2", "America/Sao_Paulo"),
@@ -29,7 +28,6 @@ LANGUAGES = (
     ("fr", "Français", "fr_FR.UTF-8", "fr", "Europe/Paris"),
     ("it", "Italiano", "it_IT.UTF-8", "it", "Europe/Rome"),
 )
-# code, name (in its own language): the keyboard layouts offered (console keymap names)
 KEYMAPS = (
     ("us", "English (US)"), ("us-acentos", "English (US, international)"), ("uk", "English (UK)"), ("br-abnt2", "Português (Brasil)"),
     ("pt-latin9", "Português (Portugal)"), ("de-latin1", "Deutsch"), ("es", "Español"), ("fr", "Français"), ("it", "Italiano"),
@@ -74,7 +72,6 @@ class OsInstallPart:
         self.run: runner.Run | None = None
         self.lock = threading.Lock()
 
-    # ------------------------------------------------------------ what the machine has
     def boot(self) -> str:
         return os.environ.get("COUCH_OSINSTALL_BOOT") or disks_mod.boot_mode()
 
@@ -89,7 +86,6 @@ class OsInstallPart:
     def gpus(self) -> list[str]:
         return list(fake.FAKE_GPUS) if self.fake else hardware.detect_gpus()
 
-    # ------------------------------------------------------------ RPC
     def state(self, params: dict) -> dict:
         return {"ok": True, "active": self.active, "fake": self.fake, "boot": self.boot(), "gpus": self.gpus(),
                 "bluetooth": self.bluetooth(),

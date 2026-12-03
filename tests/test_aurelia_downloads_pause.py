@@ -128,7 +128,6 @@ class VerifyingTests(unittest.TestCase):
             flags = self.feed(d, [(100, 100), (300, 300), (300, 300), (350, 300), (450, 300), (550, 300)])
         finally:
             ad.VERIFY_HOLD_S = real
-        # the first real byte ends the check: it stays on screen once more (at 100 %), then it is "Downloading"
         self.assertEqual(flags, [True, True, True, True, False, False])
 
     def test_the_check_shows_100_percent_before_it_turns_into_downloading(self):

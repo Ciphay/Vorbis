@@ -1,15 +1,3 @@
-// The system installer (ISO live session), built from the pieces of the setup wizard (screens/setup.js: stepScreen, rows, buttons, dialogs).
-//   osi-controller    Connect your controller (the first start has none paired): Bluetooth or USB, or go on with mouse and keyboard
-// Screens, in this order (a run shares its choices through params.flow; the steps replace each other with router.replace):
-//   osi-language   1  Language (and keyboard, time zone that follow from it)
-//   osi-network    2  Connection (Wi-Fi settings of the console); the install downloads the packages
-//   osi-disk       3  Which disk
-//   osi-type       4  Whole disk or next to the existing system; btrfs or ext4
-//   osi-account    5  User name, password, computer name (on-screen keyboard)
-//   osi-summary    6  What will happen; "Install" (asks again before erasing a disk)
-//   osi-progress      Steps with progress (osinstall.progress / osinstall.done)
-//   osi-done          Restart, or what went wrong
-// Backend: wiring_osinstall.py (RPC osinstall.*). Nothing is written to a disk without the confirmation on osi-summary.
 import { h, icon } from "../core/dom.js";
 import { call, on } from "../core/bridge.js";
 import { router } from "../core/router.js";
@@ -27,7 +15,7 @@ const ORDER = ["osi-language", "osi-region", "osi-network", "osi-disk", "osi-typ
 const CRUMB = { total: TOTAL, crumbText: S.osiCrumb, name: S.osiName };
 const GB = 1000 * 1000 * 1000;
 const GIB = 1024 * 1024 * 1024;
-const SHRINK_PRESETS = [50, 100, 150, 200, 300, 400, 500, 800];       // GiB for Vorbis OS
+const SHRINK_PRESETS = [50, 100, 150, 200, 300, 400, 500, 800];
 
 function flowOf(params) {
   if (!params.flow || typeof params.flow !== "object") {
@@ -54,7 +42,7 @@ async function loadDisks(flow, fresh) {
 const diskOf = (flow) => ((flow.disks && flow.disks.disks) || []).find((d) => d.path === flow.disk) || null;
 async function askLeave() {
   const yes = await confirm({ title: S.osiLeaveTitle, text: S.osiLeaveText, ok: S.osiLeaveOk, cancel: S.osiLeaveKeep });
-  if (yes) { try { await call("osinstall.reboot"); } catch (e) { /* nothing */ } }
+  if (yes) { try { await call("osinstall.reboot"); } catch (e) { } }
 }
 const navButtons = (s, flow, from, { next = true, back = true, label = S.setupNext } = {}) => {
   const defs = [];
@@ -63,19 +51,16 @@ const navButtons = (s, flow, from, { next = true, back = true, label = S.setupNe
   s.setButtons(defs);
 };
 
-// ---------------------------------------------------------------- 0 Controller
 function openSettingsPage(id, title) {
-  // The page stands alone (one column): the areas of the settings (updates, games ...) do not exist in the installer
   router.go("settings-page", { id, title, crumb: S.osiName, context: null });
 }
 function createController(params = {}) {
   const flow = flowOf(params);
-  const back = !!params.back;                                   // came back from the language screen: do not move on by itself
+  const back = !!params.back;
   const status = h("div.osi-padcap", { text: S.osiPadWaiting });
   const lines = h("div.osi-padlines");
   const box = h("div.osi-padbox", icon("gamepad", "osi-padicon"), status, lines);
   const s = stepScreen({ step: 0, title: S.osiControllerTitle, lead: S.osiControllerText, more: S.osiControllerMore, ...CRUMB });
-  // The screen is the icon and the buttons: the (empty) list is not shown
   s.el.querySelector(".flow-list").hidden = true;
   s.list.scrollbar.hidden = true;
   s.el.querySelector(".setup-body").append(box);
@@ -95,7 +80,6 @@ function createController(params = {}) {
     lines.replaceChildren(h("div", { text: bt() ? S.osiPadBtLine : S.osiPadNoBtLine }), h("div", { text: S.osiPadUsbLine }));
     buttons();
   }
-  // A controller (Bluetooth or USB) connects: say so and go on (not when the person came back to this screen)
   function arrived() {
     const connected = pads();
     if (left || back || !connected.length) return;
@@ -112,7 +96,6 @@ function createController(params = {}) {
   return inst;
 }
 
-// ---------------------------------------------------------------- 1 Language
 function createLanguage(params = {}) {
   const flow = flowOf(params);
   const s = stepScreen({ step: 1, title: S.osiLanguageTitle, lead: S.osiLanguageText, more: S.osiLanguageMore, ...CRUMB, handlers: { onPress: (row) => pick(row) } });
@@ -129,7 +112,7 @@ function createLanguage(params = {}) {
   function pick(row) {
     if (!row.lang) return false;
     flow.language = row.lang.code;
-    flow.keyboard = row.lang.keyboard;              // the keyboard and the time zone follow the language, until they are chosen on the next screen
+    flow.keyboard = row.lang.keyboard;
     flow.timezone = row.lang.timezone;
     s.setDisabled("next", false);
     s.list.setRows(rows());
@@ -141,7 +124,6 @@ function createLanguage(params = {}) {
   return inst;
 }
 
-// ---------------------------------------------------------------- 2 Keyboard and time zone
 function createRegion(params = {}) {
   const flow = flowOf(params);
   const s = stepScreen({ step: 2, title: S.osiRegionTitle, lead: S.osiRegionText, more: S.osiRegionMore, ...CRUMB, handlers: { onPress: (row) => pick(row) } });
@@ -165,7 +147,6 @@ function createRegion(params = {}) {
   return inst;
 }
 
-// The list of time zones (a screen of its own: pressing one chooses it and goes back)
 function createZone(params = {}) {
   const flow = flowOf(params);
   const s = stepScreen({ step: 0, title: S.osiTimezone, lead: S.osiZoneText, more: S.osiRegionMore, ...CRUMB, handlers: { onPress: (row) => pick(row) } });
@@ -190,7 +171,6 @@ function createZone(params = {}) {
   return inst;
 }
 
-// ---------------------------------------------------------------- 3 Network
 function createNetwork(params = {}) {
   const flow = flowOf(params);
   const s = stepScreen({ step: 3, title: S.osiNetworkTitle, lead: S.osiNetworkText, more: S.osiNetworkMore, ...CRUMB,
@@ -215,7 +195,6 @@ function createNetwork(params = {}) {
   return inst;
 }
 
-// ---------------------------------------------------------------- 4 Disk
 function createDisk(params = {}) {
   const flow = flowOf(params);
   const s = stepScreen({ step: 4, title: S.osiDiskTitle, lead: S.osiDiskText, more: S.osiDiskMore, ...CRUMB, handlers: { onPress: (row) => pick(row) } });
@@ -245,7 +224,6 @@ function createDisk(params = {}) {
   return inst;
 }
 
-// ---------------------------------------------------------------- 5 Type of installation
 function createType(params = {}) {
   const flow = flowOf(params);
   const s = stepScreen({ step: 5, title: S.osiTypeTitle, lead: S.osiTypeText, more: S.osiTypeMore, ...CRUMB, handlers: { onPress: (row) => pick(row) } });
@@ -315,7 +293,6 @@ function createType(params = {}) {
   return inst;
 }
 
-// ---------------------------------------------------------------- 6 Account
 function createAccount(params = {}) {
   const flow = flowOf(params);
   const s = stepScreen({ step: 6, title: S.osiAccountTitle, lead: S.osiAccountText, more: S.osiAccountMore, ...CRUMB, handlers: { onPress: (row) => edit(row) } });
@@ -347,7 +324,6 @@ function createAccount(params = {}) {
   return inst;
 }
 
-// ---------------------------------------------------------------- 7 Summary
 function createSummary(params = {}) {
   const flow = flowOf(params);
   const s = stepScreen({ step: 7, title: S.osiSummaryTitle, lead: S.osiSummaryText, more: S.osiSummaryMore, ...CRUMB });
@@ -401,7 +377,6 @@ function createSummary(params = {}) {
   return inst;
 }
 
-// ---------------------------------------------------------------- Progress
 function createProgress(params = {}) {
   const flow = flowOf(params);
   let items = [];
@@ -436,7 +411,6 @@ function createProgress(params = {}) {
   return inst;
 }
 
-// ---------------------------------------------------------------- Done
 function createDone(params = {}) {
   const flow = flowOf(params);
   const ok = !!params.ok;

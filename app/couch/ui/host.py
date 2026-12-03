@@ -50,19 +50,17 @@ _log = log.get("ui")
 
 ROLES = ("home", "overlay", "toast")
 PAGE = "couch://app/index.html?role=%s"
-BEAT_TIMEOUT = 15.0          # how long a page's heartbeat may stay absent
-RANGE_MAX = 4 * 1024 * 1024  # largest piece of a Range response
+BEAT_TIMEOUT = 15.0
+RANGE_MAX = 4 * 1024 * 1024
 FONT = "Noto Sans"
 
-# What couch://art serves: images, sounds, fonts. The roots also contain Steam's
-# configuration; that must not be readable through this scheme.
 ART_TYPES = {
     ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
     ".gif": "image/gif", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".bmp": "image/bmp",
     ".avif": "image/avif", ".tga": "image/x-tga",
     ".wav": "audio/wav", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".mp3": "audio/mpeg",
     ".flac": "audio/flac",
-    ".webm": "video/webm",          # start and standby videos (E130), only from registered folders
+    ".webm": "video/webm",
     ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf",
 }
 APP_TYPES = {
@@ -76,8 +74,6 @@ window.couch-overlay, window.couch-overlay > * { background: transparent; box-sh
 .couch-web { background: #fff; border-radius: 22px; }
 """
 
-# Spatial navigation inside the small web window (overlay of pages and purchases): the pad moves the focus between links, buttons and
-# fields, Cross activates, the core opens the keyboard for text fields. Runs in the page's document, without depending on it.
 WEB_JS = r"""
 (function () {
   if (window.__vorbis) return;
@@ -175,44 +171,31 @@ class UiHost:
         self.on_realize: Callable[[str, int], None] | None = None
         self.on_first_frame: Callable[[str], None] | None = None
         self.on_beat: Callable[[str], None] | None = None
-        # fn(role, address, text): The page itself could not be loaded (app/web is missing or
-        # broken). main then ends Home immediately instead of waiting for the ready deadline.
         self.on_page_failed: Callable[[str, str, str], None] | None = None
-        # fn(role): The web process of this page keeps dying without the page beating in
-        # between (CrashWatch). main then ends Home as a crash (fallback level).
         self.on_crash_loop: Callable[[str], None] | None = None
-        # fn(role, reason) per entry: The page is reloaded because it no longer beat ("no-beat") or its
-        # web process ended (value_nick from WebKit: "crashed", "exceeded-memory-limit" …). E132: If a
-        # trailer was running, wiring_gameinfo discards it instead of leaving the page hanging again.
         self.on_page_reset: list[Callable[[str, str], None]] = []
-        # E92: start animation? Only asked on the first load of Home in this process
         self.want_intro: Callable[[], bool] | None = None
-        self.lang: Callable[[], str] | None = None             # language of the page (?lang=, i18n)
+        self.lang: Callable[[], str] | None = None
         self.crash_watch = CrashWatch()
         self._windows: dict[str, Gtk.Window] = {}
         self._views: dict[str, WebKit.WebView] = {}
         self._xids: dict[str, int] = {}
         self._frames = {role: 0 for role in ROLES}
         self._frames_since = time.monotonic()
-        self._alive: dict[str, float] = {}           # last heartbeat or load start per role
+        self._alive: dict[str, float] = {}
         self._first: dict[str, int] = {role: 0 for role in ROLES}
-        self._beating: set[str] = set()              # roles whose page has beaten since loading
-        # Only for the pause before reloading, deliberately separate from CrashWatch: the pause grows
-        # beyond 30 s even if the page beat briefly between two crashes (CrashWatch
-        # forgets everything on a heartbeat and only counts the loop without life for the fallback level)
+        self._beating: set[str] = set()
         self._crashes: dict[str, list[float]] = {role: [] for role in ROLES}
-        # Open replies to the pages (E99): number -> (role, reply, value). Only the main thread
-        # reads, fills and empties the table; rpc gets only the number (see the head of the file)
         self._pending: dict[int, tuple[str, Any, Any]] = {}
         self._tokens = itertools.count(1)
         self._main = threading.get_ident()
         self._warned_thread = False
         self.reloads = {role: 0 for role in ROLES}
         self._web_dir = ""
-        self._ov: Gtk.Overlay | None = None          # container of the overlay window
-        self.splash_on_home = False                  # the installer: the boot screen on top of Home until its first frame (couch/splash.py)
+        self._ov: Gtk.Overlay | None = None
+        self.splash_on_home = False
         self._splash: Any = None
-        self._mini: Gtk.Widget | None = None          # the small web window (frame + WebView) or None
+        self._mini: Gtk.Widget | None = None
         self._mini_view: WebKit.WebView | None = None
         self._mini_net: WebKit.NetworkSession | None = None
         self._mini_url: Callable[[str], None] | None = None
@@ -227,29 +210,21 @@ class UiHost:
         rpc.register("sys.beat", self._rpc_beat)
         rpc.add_sink(self.emit)
 
-    # ================================================================ Setup
     def start(self) -> None:
         require_display()
         self._web_dir = os.path.realpath(paths.web_dir())
         self._art_roots = paths.art_roots()
-        # Without the page there is never a picture: fail right away (failed start after seconds) instead of
-        # waiting three times for the supervisor's ready deadline with a black screen
         index = os.path.join(self._web_dir, "index.html")
         if not (os.path.isfile(index) and os.access(index, os.R_OK)):
             raise FileNotFoundError("The interface is missing or can't be read: %s" % index)
 
         self._context = WebKit.WebContext()
-        # The handler runs in this process (without sandbox) and decides on the
-        # allow-list; the web process itself does not see the user's files.
         self._context.register_uri_scheme("couch", self._on_uri)
         sm = self._context.get_security_manager()
         sm.register_uri_scheme_as_secure("couch")
         sm.register_uri_scheme_as_cors_enabled("couch")
-        # Without its own session WebKit writes to ~/.local/share/python3 and ~/.cache/python3
         self._session = self._network_session()
 
-        # Priority above USER: ~/.config/gtk-4.0/gtk.css (WhiteSur) would otherwise override our
-        # rules, the overlay would be dark grey instead of transparent (08, pitfall 10).
         css = Gtk.CssProvider()
         css.load_from_string(CSS)
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
@@ -257,8 +232,6 @@ class UiHost:
         for role in ROLES:
             self._make_window(role)
         self._started = True
-        # Check every 2 s: a hanging Home page should be reloaded before the
-        # supervisor ends the whole Home after 25 s without a heartbeat (15 s + 2 s + loading).
         interval = max(1, int(min(2.0, self.beat_timeout / 3)))
         GLib.timeout_add_seconds(interval, self._watch_beats)
 
@@ -278,9 +251,9 @@ class UiHost:
     def _settings(self) -> WebKit.Settings:
         st = WebKit.Settings()
         st.set_hardware_acceleration_policy(WebKit.HardwareAccelerationPolicy.ALWAYS)
-        st.set_enable_write_console_messages_to_stdout(True)    # messages of the page into home.log
+        st.set_enable_write_console_messages_to_stdout(True)
         st.set_enable_developer_extras(paths.test_mode())
-        st.set_media_playback_requires_user_gesture(False)      # pad buttons are not a "gesture"
+        st.set_media_playback_requires_user_gesture(False)
         st.set_enable_page_cache(False)
         st.set_enable_smooth_scrolling(False)
         st.set_enable_back_forward_navigation_gestures(False)
@@ -298,7 +271,7 @@ class UiHost:
             website_policies=WebKit.WebsitePolicies(autoplay=WebKit.AutoplayPolicy.ALLOW))
         color = Gdk.RGBA()
         color.parse("rgba(0,0,0,0)" if role in ("overlay", "toast") else "#000")
-        view.set_background_color(color)        # home: no white flash; overlay: alpha per pixel
+        view.set_background_color(color)
         view.connect("web-process-terminated", self._on_terminated, role)
         view.connect("load-failed", self._on_load_failed, role)
         view.connect("decide-policy", self._on_policy)
@@ -308,17 +281,15 @@ class UiHost:
                                     title={"home": "couch", "overlay": "couch-overlay"}.get(role, "couch-" + role))
         win.set_decorated(False)
         if role in ("overlay", "toast"):
-            win.remove_css_class("background")  # otherwise the theme paints an opaque background
+            win.remove_css_class("background")
             win.add_css_class("couch-overlay")
-            # Gamescope does not scale overlays and does not track them on size changes:
-            # set the size of the root ourselves (resize() on every change).
             width, height = self._root_size()
             win.set_default_size(width, height)
         else:
             win.add_css_class("couch-home")
-            win.fullscreen()                    # with an app ID Gamescope tracks fullscreen windows itself
+            win.fullscreen()
         if role == "overlay":
-            ov = Gtk.Overlay()                  # the small web window fits on top of the overlay page (web_open)
+            ov = Gtk.Overlay()
             ov.set_child(view)
             win.set_child(ov)
             self._ov = ov
@@ -348,14 +319,12 @@ class UiHost:
         self._alive[role] = time.monotonic()
         self._beating.discard(role)
         uri = PAGE % role
-        try:                                    # language of the page (strings.js, 2026-10-25)
+        try:
             lang = self.lang() if self.lang is not None else "en"
         except Exception:
             lang = "en"
         uri += "&lang=" + lang
         if paths.test_mode() and os.environ.get("COUCH_TEST_SOUND") != "1":
-            # Test runs must not make anything audible (the sounds would otherwise go to the real
-            # speakers): with mute=1 the page creates no AudioContext at all.
             uri += "&mute=1"
         if role == "home" and self.reloads[role] == 0 and self.want_intro is not None:
             try:
@@ -366,7 +335,6 @@ class UiHost:
         self._views[role].load_uri(uri)
 
 
-    # ================================================================ Small web window (pages and purchases of the game)
     def _mini_session(self) -> WebKit.NetworkSession:
         """The Vorbis browser session (same cookies: the Steam login is valid here). Outside it, a throwaway session."""
         if self._mini_net is None:
@@ -393,7 +361,7 @@ class UiHost:
 
         def tick() -> bool:
             t = min(1.0, (time.monotonic() - t0) * 1000.0 / ms)
-            e = t * t * (3 - 2 * t)                 # smooth at both ends
+            e = t * t * (3 - 2 * t)
             widget.set_opacity(start + (end - start) * e)
             if t >= 1.0:
                 if done is not None:
@@ -459,7 +427,7 @@ class UiHost:
         box.append(view)
         self._ov.add_overlay(box)
         self._mini, self._mini_view, self._mini_url = box, view, on_url
-        if on_escape is not None:                   # Circle in the pad's mouse mode is Escape: it closes the page
+        if on_escape is not None:
             key = Gtk.EventControllerKey()
             key.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
             key.connect("key-pressed", lambda _c, keyval, _code, _state: bool(keyval == Gdk.KEY_Escape and (on_escape() or True)))
@@ -560,7 +528,6 @@ class UiHost:
             return True
         return False
 
-    # ================================================================ Window
     def _on_realize(self, win: Gtk.Window, role: str) -> None:
         surface = win.get_surface()
         xid = GdkX11.X11Surface.get_xid(surface) if isinstance(surface, GdkX11.X11Surface) else 0
@@ -568,11 +535,8 @@ class UiHost:
         from .. import standalone
         if not xid and not standalone.wayland():
             _log.error("%s: no X11 window (GDK_BACKEND=%s)", role, os.environ.get("GDK_BACKEND"))
-        # Counts the frames that GTK actually delivers (the page's rAF says nothing about that, 08 5.3)
         win.get_frame_clock().connect("after-paint", self._after_paint, role)
-        # realize runs before fading in: the marking is on the server before Gamescope
-        # sees the window for the first time (otherwise the overlay flashes up as a normal window).
-        if (xid or standalone.wayland()) and self.on_realize:        # a Wayland window has no X id: the focus still marks the role
+        if (xid or standalone.wayland()) and self.on_realize:
             try:
                 self.on_realize(role, xid)
             except Exception:
@@ -625,18 +589,13 @@ class UiHost:
                 _log.info("%s follows the root: %dx%d", role.capitalize(), width, height)
                 win.set_default_size(int(width), int(height))
 
-    # ================================================================ Bridge
     def _on_message(self, ucm: Any, value: Any, reply: Any, role: str) -> bool:
         try:
             message = json.loads(value.to_string() if value.is_string() else value.to_json(0))
         except Exception:
             message = None
-        # reply stays valid until answered; this lets methods return a Future. reply and
-        # value stay here in the main thread; any thread may hold and release the number.
         token = next(self._tokens)
         self._pending[token] = (role, reply, value)
-        # This frame does not hold them either: a traceback can keep it alive in a cycle via f_back,
-        # and the GC resolves that in the thread that triggers it (E99)
         del ucm, reply, value
         try:
             self.rpc.handle(role, message, functools.partial(self._answer, token))
@@ -648,8 +607,6 @@ class UiHost:
     def _answer(self, token: int, obj: dict) -> None:
         """Reply to message token: at most once, always in the main thread (E99)."""
         if threading.get_ident() != self._main:
-            # Safeguard: rpc already delivers replies in the main loop. Log once,
-            # so that a future caller that does not do this does not slip through silently
             if not self._warned_thread:
                 self._warned_thread = True
                 _log.warning("Reply %d from thread %s, moved to the main thread",
@@ -658,7 +615,7 @@ class UiHost:
             return
         entry = self._pending.pop(token, None)
         if entry is None:
-            return              # page reloaded or web process dead: nobody is waiting any more
+            return
         _role, reply, value = entry
         try:
             text = page_json(obj)
@@ -687,8 +644,6 @@ class UiHost:
             return
         js = "window.__couch&&window.__couch.dispatch(%s,%s)" % (
             json.dumps(event), page_json({} if payload is None else payload))
-        # Even without a callback WebKit creates a GTask with a JSC.Value for the result and frees it
-        # in the main thread; the crash of 2026-10-23 showed up here, caused by _on_message
         for r in ((role,) if role in ROLES else ROLES):
             self._views[r].evaluate_javascript(js, -1, None, None, None, None)
 
@@ -710,7 +665,6 @@ class UiHost:
             except GLib.Error as e:
                 ok, out = False, e.message
             except (TypeError, ValueError) as e:
-                # to_json returns None for functions, symbols and cycles: even then there is exactly one reply
                 ok, out = False, "The result can't be shown as JSON (%s)" % type(e).__name__
             if callback:
                 callback(ok, out)
@@ -743,7 +697,6 @@ class UiHost:
         """Ends the web process of a page (only for testing the recovery)."""
         self._views[role].terminate_web_process()
 
-    # ================================================================ Signs of life
     def _role_of(self, params: dict) -> str | None:
         role = params.get("_role")
         return role if role in ROLES else None
@@ -783,9 +736,6 @@ class UiHost:
         for role in ROLES:
             if now - self._alive.get(role, now) <= self.beat_timeout:
                 continue
-            # Home is always reloaded (without a picture the console is dead). The overlay only
-            # if its page has beaten once: a page that does not beat at all while hidden
-            # would otherwise be reloaded every 15 s and lose its view.
             if role != "home" and role not in self._beating:
                 continue
             _log.warning("%s: no heartbeat for %.0f s, web process is ended and the "
@@ -815,29 +765,24 @@ class UiHost:
             return
 
         def check() -> bool:
-            # If the signal arrived (_on_terminated records the crash), it reloads itself, after several crashes
-            # but only after up to 5 s: then do not reload again
             signalled = any(t >= asked for t in self._crashes[role])
-            if self.reloads[role] == before and not signalled:    # the signal did not come: at least reload
+            if self.reloads[role] == before and not signalled:
                 _log.warning("%s: no reload after ending the web process, reloading ourselves", role)
                 self.reload(role)
             return False
         GLib.timeout_add(3000, check)
 
     def _on_terminated(self, view: WebKit.WebView, reason: Any, role: str) -> None:
-        # Without reloading a black window would remain. The state lives in Python, the page
-        # fetches it on load via sys.state. If the process keeps dying, the pause grows.
         now = time.monotonic()
         recent = [t for t in self._crashes[role] if now - t < 30.0] + [now]
         self._crashes[role] = recent
         delay = min(300 * 2 ** (len(recent) - 1), 5000)
         _log.error("%s: web process ended (%s), reloading in %d ms", role, reason.value_nick, delay)
-        if reason.value_nick != "terminated-by-api":   # our own termination is already reported by _watch_beats
+        if reason.value_nick != "terminated-by-api":
             self._page_reset(role, reason.value_nick)
         self._alive[role] = now
         self._drop_answers(role)
         if self.crash_watch.crashed(role) and self.on_crash_loop:
-            # Dead again and again without ever beating: reloading does not help, the fallback level does
             try:
                 self.on_crash_loop(role)
             except Exception:
@@ -851,9 +796,6 @@ class UiHost:
     def _on_load_failed(self, view: WebKit.WebView, event: Any, uri: str, error: GLib.Error,
                         role: str) -> bool:
         _log.error("%s: loading failed: %s (%s)", role, uri, error.message)
-        # Only the unambiguous case counts: our own couch:// service could not deliver
-        # the page (file missing or outside, see _on_uri). An aborted load
-        # (new load_uri in the middle of the old one, ended web process) is not a page error.
         try:
             missing = (error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_FOUND)
                        or error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.PERMISSION_DENIED))
@@ -867,7 +809,6 @@ class UiHost:
         return False
 
     def _on_policy(self, view: WebKit.WebView, decision: Any, kind: Any) -> bool:
-        # The UI stays at couch://; nothing navigates to the network or opens windows
         if kind in (WebKit.PolicyDecisionType.NAVIGATION_ACTION,
                     WebKit.PolicyDecisionType.NEW_WINDOW_ACTION):
             uri = decision.get_navigation_action().get_request().get_uri() or ""
@@ -877,7 +818,6 @@ class UiHost:
                 return True
         return False
 
-    # ================================================================ couch://
     def resolve_uri(self, uri: str) -> tuple[str, str]:
         """couch://address -> (file path, content type). Raises PermissionError/FileNotFoundError."""
         parts = urllib.parse.urlsplit(uri)
@@ -890,7 +830,6 @@ class UiHost:
                 raise PermissionError("outside the interface")
             types = APP_TYPES
         elif parts.netloc == "files":
-            # Images in the file explorer (E62): only in the explorer's locations, checked on every request
             from .. import files
             full = os.path.realpath(path)
             if not os.path.isabs(path) or not files.allowed(full):
@@ -920,19 +859,13 @@ class UiHost:
             f = Gio.File.new_for_path(full)
             size = f.query_info("standard::size", Gio.FileQueryInfoFlags.NONE, None).get_size()
             headers = Soup.MessageHeaders.new(Soup.MessageHeadersType.RESPONSE)
-            # couch://art is a foreign origin for the page (couch://app): without this
-            # header fetch(), canvas and fonts fail.
             headers.append("Access-Control-Allow-Origin", "*")
             headers.append("Accept-Ranges", "bytes")
-            # fetch() only sees these headers, not the type of the response itself
             text = ctype.startswith("text/") or ctype == "application/json"
             headers.append("Content-Type", ctype + "; charset=utf-8" if text else ctype)
             incoming = request.get_http_headers()
             rng = incoming.get_one("Range") if incoming else None
             if rng and rng.startswith("bytes="):
-                # Media elements ask for "bytes=0-1445" and demand a 206 with exactly this piece.
-                # WebKit always reads a stream to the end, so the piece comes from
-                # memory (at most RANGE_MAX per response, the rest via the next request).
                 first, _, last = rng[6:].split(",")[0].partition("-")
                 start, end = 0, size - 1
                 if first == "":
@@ -952,7 +885,7 @@ class UiHost:
                 length, status = len(data), 206
                 headers.append("Content-Range", "bytes %d-%d/%d" % (start, end, size))
             else:
-                stream = f.read(None)       # only opens; WebKit reads the stream asynchronously
+                stream = f.read(None)
                 length, status = size, 200
                 art = urllib.parse.urlsplit(uri).netloc == "art"
                 headers.append("Cache-Control", "max-age=600" if art else "no-cache")

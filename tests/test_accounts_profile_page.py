@@ -24,7 +24,7 @@ XML = "<profile><privacyState>public</privacyState></profile>"
 class Harness:
     def __init__(self):
         self.cache = tempfile.mkdtemp()
-        self.asked = []                      # every aurelia call and every network use
+        self.asked = []
         self.emitted = []
         self.later = []
         self.online = True
@@ -44,7 +44,7 @@ class Harness:
         if not self.online:
             raise OSError("offline")
         if p["id"] in self.no_data:
-            return {"ok": False, "reason": "none"}              # the trophy service answers without data (offline, slow, not cached)
+            return {"ok": False, "reason": "none"}
         return {"ok": True, "steam": {"items": ITEMS[p["id"]]}}
 
     def _run(self, argv, **kw):
@@ -99,7 +99,6 @@ class ProfilePageTest(unittest.TestCase):
     def test_an_offline_refresh_keeps_everything_that_was_cached(self):
         self.h.part.profile()
         self.h.run_later()
-        # the cache is now old: the next open queues a refresh, and the network is gone
         path = self.h.part._profile_path()
         with open(path) as f:
             data = json.load(f)
@@ -126,7 +125,7 @@ class ProfilePageTest(unittest.TestCase):
         data["saved"] -= 3600
         with open(path, "w") as f:
             json.dump(data, f)
-        self.h.no_data = {"steam:2"}                           # game B answers without data; only A answers
+        self.h.no_data = {"steam:2"}
         self.h.part.profile()
         self.h.run_later()
         with open(path) as f:

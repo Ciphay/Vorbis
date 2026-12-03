@@ -35,13 +35,10 @@ from .rows import AREA_ORDER, Page, SettingsError
 
 log = logging.getLogger("couch.settings.audio")
 
-UI_SOUNDS_DEFAULT = True          # like config.DEFAULTS["audio.ui_sounds"]
-UI_VOLUME_DEFAULT = 60            # percent; stored as a fraction 0.6 (config.DEFAULTS["audio.ui_volume"])
-# Sound packs of the UI (E58). "vorbis": copy from a Decky package in web/sounds/vorbis; it lacks
-# only the error tone, for which the own one applies. If the folder is missing (other machines, the package never, E104),
-# it is not offered and "couch" applies.
-UI_PACKS = (("vorbis", "Vorbis OS Sounds"), ("couch", "Custom sounds"))   # named that way (request 2026-10-18); no brand names (blueprint, language)
-UI_PACK_DEFAULT = "couch"         # E104: like config.DEFAULTS["audio.ui_pack"] (until 2026-10-24 "vorbis")
+UI_SOUNDS_DEFAULT = True
+UI_VOLUME_DEFAULT = 60
+UI_PACKS = (("vorbis", "Vorbis OS Sounds"), ("couch", "Custom sounds"))
+UI_PACK_DEFAULT = "couch"
 
 
 def ui_packs() -> list:
@@ -58,7 +55,7 @@ def ui_pack(config) -> str:
     value = str(config.get("audio.ui_pack", UI_PACK_DEFAULT) or UI_PACK_DEFAULT)
     return value if value in dict(ui_packs()) else "couch"
 
-TV_NAME_RETRY_S = 10.0         # E143: look for the TV's name again at most this often while it is missing
+TV_NAME_RETRY_S = 10.0
 
 
 def tv_monitor_name() -> str:
@@ -80,7 +77,7 @@ def tv_monitor_name() -> str:
         return ""
 
 
-PORT_PREFIX = "port:"          # ID of an output whose sink exists only after a profile change
+PORT_PREFIX = "port:"
 STEP = 5
 TEST_LEFT = "/usr/share/sounds/alsa/Front_Left.wav"
 TEST_RIGHT = "/usr/share/sounds/alsa/Front_Right.wav"
@@ -132,11 +129,11 @@ class AudioService:
         self.run_write = run_write
         self.config = config
         self.scheduler = scheduler
-        self._monitor_fixed = monitor_name     # None: from the EDID (tv_monitor_name), otherwise fixed (tests)
+        self._monitor_fixed = monitor_name
         self._monitor_found = ""
         self._monitor_at: float | None = None
-        self.on_change = on_change            # fn() after changes from outside (observer, TV chosen)
-        self.on_default_sink = on_default_sink  # fn(old, new) BEFORE every switch of the default output
+        self.on_change = on_change
+        self.on_default_sink = on_default_sink
         self._clock = clock
         self._sleep = sleep
         self._ttl = cache_seconds
@@ -161,7 +158,6 @@ class AudioService:
                 self._monitor_found = tv_monitor_name()
         return self._monitor_found
 
-    # --- Reading ---------------------------------------------------------------------------
 
     def state(self, fresh: bool = False) -> dict:
         """Sound state, at most cache_seconds old. Blocking."""
@@ -190,8 +186,6 @@ class AudioService:
             out.append({"id": s["name"], "label": self._tv_label() if tv else s["label"],
                         "active": bool(s["is_default"]), "tv": tv})
         for p in st["hdmi_ports"]:
-            # The card carries only one stereo profile at a time: further displays are listed as
-            # ports and get their sink only when selected.
             if p["available"] == "no" or not p["stereo_sink"] or p["stereo_sink"] in names \
                     or not p["product_name"]:
                 continue
@@ -239,7 +233,7 @@ class AudioService:
         if (wanted and not exists) or (not wanted and exact):
             return False
         if paths.test_mode():
-            pass                                    # test mode: never touch the user's WirePlumber folder
+            pass
         elif wanted:
             os.unlink(path)
         else:
@@ -274,7 +268,6 @@ class AudioService:
     def _tv_label(self) -> str:
         return f"TV ({self.monitor_name})"
 
-    # --- Writing (only via run_write) ----------------------------------------------------
 
     def _write(self, argv: list[str], failure: str, timeout: float = 10) -> None:
         rc, _out, err = self.run_write(argv, timeout=timeout)
@@ -283,8 +276,6 @@ class AudioService:
             raise SettingsError(failure)
 
     def _patch(self, kind: str, **changes) -> None:
-        # Update the remembered state right away: the slider must not jump back until
-        # pw-dump shows the new value.
         with self._lock:
             st = self._state
             if not st:
@@ -332,7 +323,6 @@ class AudioService:
             name = sink_id
             self._set_default_sink(name, st["default_sink"])
         if remember and self.config is not None:
-            # Empty means: TV as soon as it is present. Another device stays chosen.
             self.config.set("audio.sink", "" if choice["tv"] else name)
         self.invalidate()
         return name
@@ -340,7 +330,7 @@ class AudioService:
     def _set_default_sink(self, name: str, old) -> None:
         if self.on_default_sink is not None:
             try:
-                self.on_default_sink(old, name)     # note it first, then switch
+                self.on_default_sink(old, name)
             except Exception:  # noqa: BLE001
                 log.exception("Audio output memo")
         self._write(["pactl", "set-default-sink", name], "Couldn't select the output device.")
@@ -452,13 +442,11 @@ class AudioService:
     def _activate_port(self, port: dict, old=None) -> str:
         if self.on_default_sink is not None:
             try:
-                # already before the profile change: it can make the previous sink disappear
                 self.on_default_sink(old, port["stereo_sink"])
             except Exception:  # noqa: BLE001
                 log.exception("Audio output memo")
         self._write(["pactl", "set-card-profile", port["card"], port["stereo_profile"]],
                     "Couldn't select the output device.")
-        # The sink appears only shortly after the profile change; pactl rejects unknown names.
         for _ in range(10):
             if pipewire.sink_by_name(self.state(fresh=True), port["stereo_sink"]):
                 break
@@ -485,7 +473,7 @@ class AudioService:
                 else:
                     self.follow_own_streams(wanted)
                 return wanted
-        port = pipewire.find_monitor_port(st, monitor) if monitor else None    # no guessing without a name (E143)
+        port = pipewire.find_monitor_port(st, monitor) if monitor else None
         if port is None:
             return None
         if pipewire.sink_by_name(st, port["stereo_sink"]) is None:
@@ -495,7 +483,7 @@ class AudioService:
             if st["default_sink"] != name:
                 self._set_default_sink(name, st["default_sink"])
             else:
-                self.follow_own_streams(name)       # the default is right, the UI's streams perhaps not
+                self.follow_own_streams(name)
         self.invalidate()
         return name
 
@@ -560,7 +548,6 @@ class AudioService:
             self._write(["paplay", f"--device={sink}", f"--channel-map={chan}", path],
                         "Couldn't play the test sound.", timeout=10)
 
-    # --- Observer (reading): changes from outside ----------------------------------------
 
     def start_watch(self, popen=subprocess.Popen) -> bool:
         """Starts `pactl subscribe` as its own child and reports changes via on_change;
@@ -584,7 +571,7 @@ class AudioService:
         proc, self._watch_proc = self._watch_proc, None
         if proc is not None:
             try:
-                proc.terminate()      # only our own child, via its Popen object
+                proc.terminate()
             except OSError:
                 pass
         self._tv_tries = 0
@@ -613,21 +600,16 @@ class AudioService:
         if not m:
             return
         kind, what = m.group(1), m.group(2)
-        # A NEW sound stream also counts: the pass that opens the stream of the app in front has to see it (PipeWire gives the first stream
-        # of an app that was silenced before back as muted). Not "change" or "remove" of a stream: our own mute and volume writes would loop.
         if what == "sink-input" and kind == "new":
             pass
         elif what not in ("sink", "source", "card", "server"):
             return
         self.invalidate()
-        # Sink came/went or card changed (HDMI port gets its ELD): choose the TV
-        # again. Ends by itself because select_tv writes nothing once everything is right.
         if what == "card" or (what == "sink" and kind in ("new", "remove")):
             self.request_tv()
         if what == "source" and kind == "new" and self.scheduler is not None:
-            self.scheduler.later(1.0, self._controller_mic_job)       # controller plugged in (E75)
+            self.scheduler.later(1.0, self._controller_mic_job)
         if self.scheduler is not None and self.on_change is not None:
-            # Volume keys generate events by the dozen: bundle them.
             if self._notify_timer is not None:
                 self.scheduler.cancel(self._notify_timer)
             self._notify_timer = self.scheduler.later(0.3, self._fire_change)
@@ -658,8 +640,6 @@ class AudioArea:
     def __init__(self, deps):
         self.deps = deps
         shared = deps.extra.get("audio")
-        # The wiring can hand in its AudioService so that Control Center and
-        # settings use the same cache.
         self.service: AudioService = shared or AudioService(
             deps.run_read, deps.run_write, config=deps.config, scheduler=deps.scheduler,
             on_change=lambda: deps.changed("audio"))
@@ -707,7 +687,6 @@ class AudioArea:
         rows.append(R.link("audio.mic-page", "Microphone", "audio.mic",
                            note=cur_mic if mic["sources"] else "No microphone"))
         sounds = bool(self.deps.config.get("audio.ui_sounds", True))
-        # default: default value for "Reset to default" (reset to default) (E22: audio.ui_sounds True, audio.ui_volume 0.6)
         rows.append(R.toggle("audio.ui_sounds", "Interface sounds", sounds, default=UI_SOUNDS_DEFAULT))
         rows.append(R.slider("audio.ui_volume", "Sound effects volume", self._ui_volume(), 0, 100, 10, "%",
                              enabled=sounds, default=UI_VOLUME_DEFAULT))
@@ -717,7 +696,6 @@ class AudioArea:
         return rows
 
     def _ui_volume(self) -> int:
-        # Stored as a fraction 0..1 (this is how the UI reads it); tolerate older percent values.
         raw = self.deps.config.get("audio.ui_volume", 0.6)
         if isinstance(raw, bool) or not isinstance(raw, (int, float)):
             return 60
@@ -776,7 +754,7 @@ class AudioArea:
             self.deps.config.set("audio.ui_volume", _clamp(value) / 100)
             return None
         if row_id == "audio.ui_pack":
-            if value not in dict(ui_packs()):        # also "vorbis" without its folder (E104)
+            if value not in dict(ui_packs()):
                 raise SettingsError("This sound pack doesn't exist.")
             self.deps.config.set("audio.ui_pack", value)
             return None

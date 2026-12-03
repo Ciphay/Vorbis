@@ -1,7 +1,3 @@
-// Steam profile (Settings › Connected accounts › Steam). The core answers accounts.steam.profile with the local part at
-// once (Aurelia's profile, library totals, Vorbis history, latest trophies); the public web part (level, hours in the last
-// two weeks) follows as the event accounts.steam.profile.web and is merged in without moving the layout.
-// Rows: latest achievements (opens the trophies overview), recent games, activity, then Switch account / Sign out.
 import { h, hint, ensureStyle, skelDelay } from "../core/dom.js";
 import { call } from "../core/bridge.js";
 import { nav } from "../core/nav.js";
@@ -30,7 +26,6 @@ function create() {
 
   const bars = () => [0, 1, 2].map((i) => h("span.skel-bar", { style: "--skel-delay:" + skelDelay(i * 120) }));
 
-  // The newest achievements: icon, name, game and when (the rest of them is in the trophies overview)
   function ribbonStrip(p) {
     if (!p.ribbon.length) return h("div.sp-muted", { text: S.acRibbonNone });
     return h("div.sp-ribbon", p.ribbon.slice(0, 3).map((r) => h("div.sp-ribbon-item",
@@ -101,7 +96,7 @@ function create() {
     if (mine !== serial) return;
     if (!r) { panel.replaceChildren(h("div.sp-muted", { text: S.acProfileFail })); list.setRows([]); return; }
     profile = r;
-    web = r.web || null;               // the cached profile carries the level and hours it had
+    web = r.web || null;
     paint();
   }
 
@@ -130,7 +125,7 @@ function create() {
       if (event === "accounts.steam.profile.changed") load();
       else if (event === "accounts.steam.profile.avatar" && profile && payload && payload.steamId === profile.steamId) { profile.avatar = payload.avatar; paint(); }
       else if (event === "accounts.steam.profile.web" && profile && payload && payload.steamId === profile.steamId) { web = payload; paint(); }
-      else if (event === "accounts.steam.profile.full" && payload) { profile = payload; web = payload.web || null; paint(); }   // the refresh behind
+      else if (event === "accounts.steam.profile.full" && payload) { profile = payload; web = payload.web || null; paint(); }
     },
     onShow() { nav.ensure(); list.update(); },
     destroy() { serial += 1; },

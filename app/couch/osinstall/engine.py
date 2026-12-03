@@ -12,8 +12,6 @@ import uuid
 MIB = 1 << 20
 REPO_PATH = "/opt/vorbis-repo"
 REPO_NAME = "vorbis-local"
-# Where the packages come from. The live system has no mirror list of its own that works (reflector is not run), so the configuration names
-# the servers: the Arch geo mirror first (it sends the machine to a close one), then two large mirrors in case it does not answer.
 MIRRORS = ("https://geo.mirror.pkgbuild.com/$repo/os/$arch",
            "https://mirrors.kernel.org/archlinux/$repo/os/$arch",
            "https://mirror.rackspace.com/archlinux/$repo/os/$arch")
@@ -40,7 +38,7 @@ def _partition(part: dict, start: int, sector: int) -> dict:
     }
     if part.get("subvolumes"):
         out["btrfs"] = [{"name": s["name"], "mountpoint": s["mount"]} for s in part["subvolumes"]]
-        out["mountpoint"] = None                    # the subvolumes carry the mount points
+        out["mountpoint"] = None
     return out
 
 
@@ -50,7 +48,7 @@ def disk_config(plan: dict, disk: dict) -> dict:
     partitions = []
     for part in plan["partitions"]:
         if part.get("exists"):
-            partitions.append(_partition(part, part["start"], sector))      # untouched, only mounted
+            partitions.append(_partition(part, part["start"], sector))
             continue
         partitions.append(_partition(part, cursor, sector))
         cursor += part["size"]
@@ -58,8 +56,6 @@ def disk_config(plan: dict, disk: dict) -> dict:
         "config_type": "default_layout" if plan["how"] == "whole" else "manual_partitioning",
         "device_modifications": [{"device": plan["disk"], "wipe": plan["how"] == "whole", "partitions": partitions}],
     }
-    # archinstall 4.5 drops "btrfs_options" when the configuration comes from a JSON file (it compares the subvolume name, a str, with a Path),
-    # so the snapshots are set up by custom_commands instead (Snapper, snap-pac, grub-btrfs).
     return config
 
 
@@ -86,25 +82,17 @@ def custom_commands(username: str, btrfs: bool = False, uefi: bool = False) -> l
         "sed -i 's/^#\\?GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub",
         "grep -q '^GRUB_DISABLE_OS_PROBER=false' /etc/default/grub || echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub",
         "sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/; s/^GRUB_DEFAULT=.*/GRUB_DEFAULT=saved/' /etc/default/grub",
-        # the boot screen of Vorbis OS (plymouth, vorbis-plymouth): quiet boot, and the hook in the initramfs right after udev
         "sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0\"/' /etc/default/grub",
         "grep -q 'plymouth' /etc/mkinitcpio.conf || sed -i '/^HOOKS=/ s/\\budev\\b/udev plymouth/' /etc/mkinitcpio.conf",
         "mkinitcpio -P",
         "grep -q '^GRUB_SAVEDEFAULT=' /etc/default/grub || echo 'GRUB_SAVEDEFAULT=true' >> /etc/default/grub",
-        # the name in GRUB's menu entries (the os-release of the system is made by vorbis-system's hook and install script)
         "sed -i 's/^#\\?GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR=\"Vorbis OS\"/' /etc/default/grub",
         "grep -q '^GRUB_DISTRIBUTOR=' /etc/default/grub || echo 'GRUB_DISTRIBUTOR=\"Vorbis OS\"' >> /etc/default/grub",
-        "/usr/lib/vorbis/vorbis-grub-name",        # 10_linux would name the entries "Vorbis OS Linux"
+        "/usr/lib/vorbis/vorbis-grub-name",
     ] + ([
-        # archinstall puts GRUB's folder in the boot partition's mount point, and with UEFI that is the EFI partition (/boot/efi): the files are
-        # in /boot/efi/grub, while grub-mkconfig, grub-btrfs and os-prober all use /boot/grub. A link makes them one (the kernels stay on the
-        # btrfs root, with the snapshots; with BIOS /boot is a partition of its own and the folder is really there).
         "[ -e /boot/grub ] || ln -s efi/grub /boot/grub",
-        # Many PCs lose or ignore the boot entries stored in the firmware (and a reinstall leaves stale ones): the fallback path is the one every
-        # firmware tries last. Never over another system's file there (a dual boot shares this partition).
         "[ -e /boot/efi/EFI/BOOT/BOOTX64.EFI ] || install -Dm644 /boot/efi/EFI/GRUB/grubx64.efi /boot/efi/EFI/BOOT/BOOTX64.EFI",
     ] if uefi else []) + [
-        # the performance tuning (vorbis-tuning): the boot service, and apply (in the chroot it only enables the units of the parts)
         "systemctl enable vorbis-tuning.service",
         "vorbis-tune apply",
         "grub-mkconfig -o /boot/grub/grub.cfg",

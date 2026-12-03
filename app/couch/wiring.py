@@ -40,31 +40,14 @@ from . import log, paths, system
 _log = log.get("wiring")
 
 MAIN_TIMEOUT_S = 10.0
-SLOW_STEP_MS = 50.0             # from here the duration of a block appears as a warning in the log
+SLOW_STEP_MS = 50.0
 
-# Extensions in their own modules (wiring_<part>.py with extend(wiring)), in this order
-# E100: "itch" (itch.io) directly after "store", whose routes it extends
-# E101/E102: "proton" after "store" (cancel under Downloads via its route store.cancel)
-# E103 (blueprint docs/research/e103/SPEC.md 4.5): the new parts at the end, because they use attributes of the
-# existing ones (store_routes, proton_jobs, idle, library): setup (E105), backup and
-# restore (E106), sleep timer (E107), look-back (E108), free up space (E110)
-# E116: "selfupdate" (self-update from GitHub) last, it only needs core services
-# E120/E121: "gallery" (media gallery, custom background) after it: needs only core and settings
-# E122/E123: "wishlist" (wishlist deals, needs store_steam_account) and "gameinfo" (game info,
-# news, trailers; needs art and store_open_url) at the end
-# E124/E126: "trophies" (Steam trophies, takes the dummy of gameinfo) and "widgets" (widget bar in Home) after it
-# E130: "videos" (boot and suspend videos from steamdeckrepo.com; hooks into power)
-# E140: "apps" (detected Flatpaks live, uninstall, Bazaar) before it: needs library, shell and process manager
-# E139: "discord" (Discord in the background, default off) last: needs shell, process manager and library
-# E142: "tv" (control the TV, default off) after it: hooks into power (before_system) and resume_hooks
-# "overlay": overlay requests from the Aurelia games (on-screen keyboard, later pages and purchases); needs Shell and notify
 PARTS = ("library", "art", "launch", "settings", "install", "files", "saves", "store", "proton",
          "home", "setup", "backup", "sleeptimer", "stats", "cleanup", "selfupdate", "gallery", "wishlist", "gameinfo",
          "trophies", "widgets", "videos", "apps", "discord", "friends", "diskgames", "tv", "accounts", "bridge", "overlay", "aurelia",
          "osinstall")
 
 UNAVAILABLE = "That's not available right now."
-# RPC methods per block of Wiring.run(): if it fails, they answer with UNAVAILABLE
 STEP_METHODS = {
     "Performance": ("perf.get", "perf.set"),
     "Sound": ("audio.get", "audio.setVolume", "audio.setMuted", "audio.setSink"),
@@ -77,7 +60,6 @@ STEP_METHODS = {
 }
 
 
-# ---------------------------------------------------------------- Commands as tuples
 def read3(argv: Any, timeout: float = 10) -> tuple[int, str, str]:
     r = system.run_read([str(a) for a in argv], timeout=float(timeout))
     return r.returncode, r.stdout or "", r.stderr or ""
@@ -115,7 +97,7 @@ class _Spawner:
             done, argv, kwargs = self._jobs.get()
             try:
                 done.set_result(subprocess.Popen(argv, **kwargs))
-            except BaseException as e:      # goes to the waiting thread
+            except BaseException as e:
                 done.set_exception(e)
 
 
@@ -131,13 +113,12 @@ def _popen_bound(argv: list, **kwargs: Any) -> subprocess.Popen:
     return _spawner.popen(argv, kwargs)
 
 
-# ---------------------------------------------------------------- into the main loop
 class _Main:
     """Runs calls in the GLib main loop and waits for the result."""
 
     def __init__(self) -> None:
         self.ident = threading.get_ident()
-        self.closed = threading.Event()     # Home is ending: nobody waits for the main loop any more
+        self.closed = threading.Event()
 
     def call(self, fn: Callable, *args: Any, **kwargs: Any) -> Any:
         if threading.get_ident() == self.ident:
@@ -150,25 +131,20 @@ class _Main:
         lock = threading.Lock()
 
         def run() -> bool:
-            # If the caller has already given up (error reported), the job must not run
-            # after all: the settings reported "did not work", and shortly afterwards
-            # the machine shut down or the game started
             with lock:
                 if box.get("abandoned"):
                     return False
                 box["started"] = True
             try:
                 box["value"] = fn(*args, **kwargs)
-            except BaseException as e:      # goes to the waiting thread
+            except BaseException as e:
                 box["error"] = e
             done.set()
             return False
-        GLib.idle_add(run, priority=GLib.PRIORITY_DEFAULT)  # same priority as timers: idle priority starved on 2026-10-19 (loopwatch)
+        GLib.idle_add(run, priority=GLib.PRIORITY_DEFAULT)
         waited = 0.0
         while not done.wait(0.1):
             waited += 0.1
-            # When Home ends, the main loop no longer runs: worker threads must not
-            # hold up process exit then
             if self.closed.is_set() or waited >= MAIN_TIMEOUT_S:
                 with lock:
                     started = box.get("started", False)
@@ -176,7 +152,6 @@ class _Main:
                         box["abandoned"] = True
                 if not started or self.closed.is_set():
                     raise RuntimeError("The main loop isn't responding")
-                # already running in the main loop: wait for the result
         if "error" in box:
             raise box["error"]
         return box.get("value")
@@ -229,27 +204,26 @@ class _ConfigProxy:
         return getattr(self._config, name)
 
 
-# ---------------------------------------------------------------- Zusammenbau
 class Wiring:
     def __init__(self, app: Any):
         self.app = app
         self.main = _Main()
         self.config = _ConfigProxy(app.config, self.main)
         self.gs = _MainProxy(app.gs, self.main)
-        self.sources: Any = None            # SourceContext
-        self.art: Any = None                # ArtResolver
+        self.sources: Any = None
+        self.art: Any = None
         self.perf: Any = None
         self.audio: Any = None
         self.tree: Any = None
         self.installer: Any = None
-        self.launch: Any = None             # LaunchContext of the launchers (wiring_launch.setup_launchers)
+        self.launch: Any = None
         self.after_ready: list[Callable[[], Any]] = []
         self.shutdown_hooks: list[Callable[[], Any]] = []
-        self.account_online_hooks: list[Callable[[], Any]] = []   # the Steam account (Aurelia) is connected (again): data is re-read
+        self.account_online_hooks: list[Callable[[], Any]] = []
         self.busy_checks: list[Callable[[], str | None]] = []
-        self.resume_hooks: list[Callable[[], Any]] = []     # E142: after waking (main loop)
-        self.failed: list[str] = []         # parts that could not be attached
-        self.timings: dict[str, float] = {} # duration of attaching per block in ms
+        self.resume_hooks: list[Callable[[], Any]] = []
+        self.failed: list[str] = []
+        self.timings: dict[str, float] = {}
         self._ready_done = False
         self._front: int | None = None
         self._snapshot = {"hdr": False, "size": (1920, 1080)}
@@ -301,8 +275,6 @@ class Wiring:
         spent = (time.monotonic() - began) * 1000.0
         self.timings[name] = round(spent, 1)
         if spent >= SLOW_STEP_MS:
-            # Without bytecode (test runs with PYTHONDONTWRITEBYTECODE) Python recompiles every
-            # module here: that alone costs about 100 ms and is not a finding
             level = _log.info if sys.dont_write_bytecode else _log.warning
             level("Hooking up “%s” took %.0f ms", name, spent)
 
@@ -326,7 +298,7 @@ class Wiring:
                 module = importlib.import_module(name)
             except ModuleNotFoundError as e:
                 if e.name == name:
-                    continue                # this part does not exist (yet)
+                    continue
                 _log.exception("Part %s cannot be loaded", part)
                 self.failed.append(part)
                 continue
@@ -358,7 +330,6 @@ class Wiring:
             except Exception:
                 _log.exception("After start: %r", fn)
         if self.failed:
-            # make visible instead of hiding
             try:
                 self.app.notify.push("Part of the console didn't load",
                                      "Affected: %s. See the log for details."
@@ -382,17 +353,12 @@ class Wiring:
     def _bg(self, fn: Callable, *args: Any) -> Any:
         return self.app.background(fn, *args)
 
-    # ============================================================ Settings for the page
-    # The "settings" part (settings, sound, performance, sys.state) lives in wiring_settings.py;
-    # the methods here only forward there (imported late, so that an error there only hits this
-    # block).
     def _ui_settings(self) -> None:
         """What the page itself needs (sounds, motion, text size, clock, background) goes out
         as sys.state.ui on every change. Every setting has exactly one key (E22)."""
         from . import wiring_settings
         wiring_settings.ui_settings(self)
 
-    # ============================================================ Library and images
     def _library(self) -> None:
         """Sources and images (wiring_library.py): creates self.sources (in test mode the
         context only points at the dummy tree, never at the real library), fetches the
@@ -414,7 +380,6 @@ class Wiring:
         from . import wiring_art
         self.art = wiring_art.make_art(self)
 
-    # ============================================================ Starter
     def _launchers(self) -> None:
         """Register launchers (wiring_launch.py); the LaunchContext is then in self.launch."""
         from . import wiring_launch
@@ -424,7 +389,6 @@ class Wiring:
         from . import wiring_launch
         wiring_launch.refresh_snapshot(self)
 
-    # ============================================================ Leistung
     def _perf(self) -> None:
         """PerfService, RPC perf.get / perf.set, per-game frame-rate limit with divisors only (E23)."""
         from . import wiring_settings
@@ -440,7 +404,6 @@ class Wiring:
         from . import wiring_settings
         wiring_settings.proc_changed(self, running, what)
 
-    # ============================================================ Ton
     def _audio(self) -> None:
         """The single AudioService, RPC audio.get / setVolume / setMuted / setSink (own
         worker thread). Observers and TV choice start after the ready signal."""
@@ -451,18 +414,14 @@ class Wiring:
         from . import wiring_settings
         wiring_settings.audio_changed(self)
 
-    # ============================================================ Archive installer
     def _installer(self) -> None:
-        # Setup, RPC install.* and the event path live in wiring_install.py. Its
-        # extend() then registers the hooks (cleanup after the ready signal, end, busy).
         from . import wiring_install
-        wiring_install.setup(self)              # sets self.installer and app.jobs
+        wiring_install.setup(self)
 
     def _push_jobs(self) -> None:
         from . import wiring_install
         wiring_install.push_jobs(self)
 
-    # ============================================================ Einstellungen
     def _settings(self) -> None:
         """SettingsTree with deps and deps.extra, RPC settings.categories / page / set / action.
         Results of the areas go to the page unchanged (including error and trial)."""
@@ -474,13 +433,11 @@ class Wiring:
         from . import wiring_settings
         wiring_settings.started(self)
 
-    # ============================================================ sys.state
     def _state(self) -> None:
         """sys.state: ui, sound, network, HDR (and the installer's jobs)."""
         from . import wiring_settings
         wiring_settings.setup_state(self)
 
-    # ============================================================ Ende
     def stop(self) -> None:
         """At the end of Home (also after a failed start). May be called several times."""
         if self.main.closed.is_set():
@@ -499,15 +456,13 @@ class Wiring:
         if self.installer is not None:
             try:
                 if self.installer.busy():
-                    # brief: the supervisor does not wait long for a Home that is supposed to end.
-                    # What is left over, the installer cleans up at the next start.
                     self.installer.shutdown(5.0)
             except Exception:
                 _log.exception("End archive installer")
 
 
 def setup(app: Any) -> Wiring:
-    Wiring._break("wiring")         # test mode only: let the whole wiring fail
+    Wiring._break("wiring")
     wiring = Wiring(app)
     wiring.run()
     app.wiring = wiring

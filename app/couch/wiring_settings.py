@@ -39,14 +39,14 @@ from .rpc import RpcError
 
 _log = log.get("wiring.settings")
 
-STATE_TICK_S = 60.0             # re-read HDR state; sound and network only if their observer is missing
-SIZE_SETTLE_S = 3.0             # the root size must stay this long (like gs/focus.py, finding 19)
-NET_DEBOUNCE_S = 1.0            # nmcli monitor reports a change in several lines
-UPDATE_FIRST_S = 45.0           # daily update search: only once startup is over
-UPDATE_AGAIN_S = 6 * 3600.0     # afterwards check every few hours whether another day has passed
-UPDATE_RESUME_S = 60.0          # after waking up: the network is back by then (E99)
-LOGIND_FRESH_S = 30.0           # locks at logind: the read state may be this old, then re-read
-LOGIND_STALE_S = 120.0          # older: unknown, sleep mode waits one beat for the new state
+STATE_TICK_S = 60.0
+SIZE_SETTLE_S = 3.0
+NET_DEBOUNCE_S = 1.0
+UPDATE_FIRST_S = 45.0
+UPDATE_AGAIN_S = 6 * 3600.0
+UPDATE_RESUME_S = 60.0
+LOGIND_FRESH_S = 30.0
+LOGIND_STALE_S = 120.0
 PROTON_CACHE_S = 30.0
 GENERIC_ERROR = "That didn't work."
 UNAVAILABLE = "That's not available right now."
@@ -56,7 +56,6 @@ read3 = wiring_mod.read3
 write3 = wiring_mod.write3
 
 
-# ================================================================ Tools
 class Lane:
     """A worker thread of its own that handles its jobs in order. submit() returns
     a Future (like app.background); the thread is created at the first job and rests otherwise."""
@@ -89,10 +88,8 @@ class Lane:
             if fut.set_running_or_notify_cancel():
                 try:
                     fut.set_result(fn(*args, **kwargs))
-                except BaseException as e:      # goes to whoever waits on the Future
+                except BaseException as e:
                     fut.set_exception(e)
-            # The resting thread would otherwise hold job and Future along with callbacks until the next
-            # job stuck (like system.Pool, crash analysis H1, E99)
             item = fut = fn = args = kwargs = None
 
     def close(self) -> None:
@@ -110,7 +107,7 @@ class OffMainScheduler:
 
     def __init__(self, base: Any):
         self.base = base
-        self.closed = False             # the Home ends: expired timers do nothing any more
+        self.closed = False
 
     def later(self, seconds: float, fn: Callable[[], None]) -> Any:
         return self.base.later(seconds, lambda: None if self.closed else self.background(fn))
@@ -163,7 +160,7 @@ class NetWatch:
         proc, self._proc = self._proc, None
         if proc is not None:
             try:
-                proc.terminate()                # only our own child, via its Popen object
+                proc.terminate()
             except OSError:
                 pass
 
@@ -176,7 +173,6 @@ class NetWatch:
             _log.exception("nmcli monitor")
 
 
-# ================================================================ State of this part
 class Part:
     """What this part holds over the runtime; hangs on the Wiring as wiring.settings_part.
 
@@ -194,29 +190,29 @@ class Part:
                 from .settings import tree as settings_tree
                 base = settings_tree.GLibScheduler()
             self.scheduler = OffMainScheduler(base)
-        wiring._scheduler = self.scheduler       # one scheduler for everything in this part
+        wiring._scheduler = self.scheduler
         make_lane = getattr(wiring, "lane_factory", None) or Lane
         self.audio_lane = make_lane("couch-audio")
         self.perf_lane = make_lane("couch-perf")
         self.popen: Callable = getattr(wiring, "popen", None) or wiring_mod._popen_bound
         self.volume = {"level": 0, "muted": False, "sink": ""}
         self.volume_pending = False
-        self.res_apps: set[int] = set()         # apps for which a game resolution of their own applies
-        self.muted: dict[int, list[str]] = {}   # app -> audio streams muted by us (sound thread only)
-        self.bg_muted: dict[int, list[str]] = {}    # app -> streams muted because the app is not in front (sound thread only)
-        self.bg_pending = False                 # a pass of mute_background is already queued
-        self.bg_last = None                     # last "no stream found" line, so the log does not repeat it
+        self.res_apps: set[int] = set()
+        self.muted: dict[int, list[str]] = {}
+        self.bg_muted: dict[int, list[str]] = {}
+        self.bg_pending = False
+        self.bg_last = None
         self.net: NetWatch | None = None
         self.net_timer: Any = None
         self.size_timer: Any = None
         self.tick_timer: Any = None
         self.update_timer: Any = None
-        self.update_armed = False               # daily system search is running (update_arm after the ready signal)
+        self.update_armed = False
         self.resume_timer: Any = None
         self.lock = threading.Lock()
         self.closed = False
         self.proton_cache: tuple | None = None
-        self.proton_builds: list[dict] = []     # choice per game (lib.get.choices.proton)
+        self.proton_builds: list[dict] = []
         self.proton_builds_at = -1e9
         self.proton_builds_pending = False
 
@@ -230,8 +226,6 @@ class Part:
                 self.scheduler.cancel(handle)
             except Exception:
                 _log.exception("Timer %s", name)
-        # A running HDR/VRR trial period can no longer be confirmed by anyone: revert it right away,
-        # before the timers fall silent (otherwise it would stay on until the next start)
         tree = getattr(self.wiring, "tree", None)
         display = tree.area("display") if tree is not None else None
         if display is not None and hasattr(display, "cancel_trials"):
@@ -239,7 +233,6 @@ class Part:
                 display.cancel_trials()
             except Exception:
                 _log.exception("Ending trial periods")
-        # Likewise "Bluetooth off": otherwise a Bluetooth pad would stay dead (marker stays on failure)
         accessories = tree.area("accessories") if tree is not None else None
         if accessories is not None and hasattr(accessories, "end_trial"):
             try:
@@ -284,7 +277,6 @@ def _settings_error(text: str) -> Exception:
     return SettingsError(text)
 
 
-# ================================================================ Settings for the page
 def ui_percent(raw: Any) -> int:
     """audio.ui_volume is stored as a fraction 0..1; tolerate older percent values."""
     if isinstance(raw, bool) or not isinstance(raw, (int, float)):
@@ -325,13 +317,10 @@ def ui_settings(wiring: Any) -> None:
         cfg.on_change(prefix, lambda key, value: push_ui(wiring))
 
 
-# ================================================================ Performance
 def setup_perf(wiring: Any) -> None:
     from .perf import PerfService
     app, p = wiring.app, part(wiring)
     test = paths.test_mode()
-    # The performance overlay's file belongs to the session. In test mode never touch the real one:
-    # only a file in the own runtime folder applies there (if a test creates it).
     mango = os.path.join(paths.run_dir(), "mangoapp.conf") if test else None
     perf = PerfService(wiring.config, wiring.gs, mango_config_path=mango, run_write=write3,
                        apply_display=lambda: wiring.main.call(app.focus.apply_session_defaults),
@@ -346,13 +335,10 @@ def setup_perf(wiring: Any) -> None:
         except ValueError as e:
             raise RpcError(str(e), "BadValue") from None
 
-    # both via the performance thread: gamescopectl is a subprocess, and the order
-    # relative to the focus changes must be right
     app.rpc.register("perf.get", lambda params: p.perf_lane.submit(perf.get))
     app.rpc.register("perf.set", lambda params: p.perf_lane.submit(perf_set, params))
 
     def check_fps(value: int) -> int:
-        # per game the same list applies as in the Control Center: only divisors of the refresh rate (E23)
         if value and value not in perf.fps_choices():
             raise ValueError("This frame rate limit doesn't work with %d Hz." % perf.refresh_rate())
         return value
@@ -388,11 +374,10 @@ def perf_start(wiring: Any) -> None:
         _app_resolution(wiring, running)
 
 
-# Apps that are meant to be heard while another screen is in front (a voice chat)
 NEVER_MUTED = {"app:discord"}
 
 
-FOREIGN = 0                      # key in bg_muted for the streams that belong to no app the console started (a Flatpak under its sandbox, a stray process)
+FOREIGN = 0
 
 
 def windowed() -> bool:
@@ -446,9 +431,6 @@ def _mute_foreign(wiring: Any, audio: Any, p: Any, app: Any, front: set, live: s
                 p.bg_muted[FOREIGN] = p.bg_muted.get(FOREIGN, []) + done
                 _log.info("Silenced streams %s that belong to no known app (front=%s)", done, sorted(front))
     else:
-        # The front app has no stream we recognise (a Flatpak under its sandbox): its sound is among the unknown ones. PipeWire remembers
-        # "muted" by application name (module-stream-restore), so a stream we silenced earlier makes the next one of that app start muted:
-        # every muted unknown stream is switched on, not only those of this run.
         serials = p.bg_muted.pop(FOREIGN, [])
         for s in foreign:
             serial = str(s.get("serial") or "")
@@ -504,8 +486,6 @@ def mute_background(wiring: Any) -> None:
                     if serials:
                         audio.restore_streams(serials)
                         _log.info("Sound back for %s (streams %s)", running.entry_id, serials)
-                    # Whatever muted or turned down its streams before (the desktop session, PipeWire's memory by application name): the app
-                    # in front is always open and at full volume
                     pids = set(app.procs.pids_of(running))
                     fixed = audio.restore_streams_of(pids, _app_text(app, running, pids))
                     if fixed:
@@ -517,7 +497,6 @@ def mute_background(wiring: Any) -> None:
                         p.bg_muted[running.app_id] = p.bg_muted.get(running.app_id, []) + got
                         _log.info("Silenced streams %s of %s (not in front; front=%s)", got, running.entry_id, sorted(front))
                     elif not p.bg_muted.get(running.app_id):
-                        # Nothing of this app was found: say what there is, to see whether the process numbers match
                         try:
                             streams = [(s.get("serial"), s.get("pid"), s.get("mute")) for s in (audio.state().get("app_streams") or [])]
                         except Exception:  # noqa: BLE001
@@ -565,7 +544,7 @@ def _app_resolution(wiring: Any, running: Any) -> None:
     set_options = getattr(app.focus, "set_app_options", None)
     if resolution and resolution != "native" and set_options is not None:
         set_options(running.app_id, resolution=str(resolution))
-        part(wiring).res_apps.add(running.app_id)     # only afterwards: only what has been set is reset
+        part(wiring).res_apps.add(running.app_id)
 
 
 def proc_changed(wiring: Any, running: Any, what: str) -> None:
@@ -581,11 +560,8 @@ def proc_changed(wiring: Any, running: Any, what: str) -> None:
     p = part(wiring)
     if running.app_id in p.res_apps:
         p.res_apps.discard(running.app_id)
-        # reset: without a value of its own, display.game_resolution applies again. Otherwise
-        # the next app (browser) would be told the size of the game that ended.
         wiring.app.focus.set_app_options(running.app_id, resolution=None)
     if wiring.perf is not None and getattr(wiring, "_front", None) == running.app_id:
-        # do not wait for the focus change: the limit must never stick to the Home
         wiring._front = None
         _perf_job(wiring, wiring.perf.restore_global)
 
@@ -616,19 +592,16 @@ def freeze_audio(wiring: Any, running: Any, what: str) -> None:
     p.audio_lane.submit(unmute)
 
 
-# ================================================================ Sound
 def setup_audio(wiring: Any) -> None:
     from .settings.audio import AudioService
     from .settings.rows import SettingsError
     app, p = wiring.app, part(wiring)
     audio = AudioService(read3, write3, config=wiring.config, scheduler=p.scheduler,
                          on_change=getattr(wiring, "_audio_changed", None) or (lambda: audio_changed(wiring)),
-                         # remembers what applied before the switch (<state>/sink-before)
                          on_default_sink=sinknote.record)
     wiring.audio = audio
     power = getattr(app, "power", None)
     if power is not None:
-        # powering off restores the output beforehand; if that fails, back to the TV
         power.on_stay = audio.request_tv
 
     def on_lane(fn: Callable[[dict], Any]) -> Callable[[dict], Future]:
@@ -644,8 +617,6 @@ def setup_audio(wiring: Any) -> None:
         push_volume(wiring, got)
         return got
 
-    # Volume and mute do not re-read anything (no pw-dump per key press): the state of the
-    # status bar is updated from the result, the observer re-reads in bundles.
     def set_volume(params: dict) -> dict:
         result = audio.set_volume(params.get("level"))
         push_volume(wiring, {**p.volume, "level": result["level"]})
@@ -685,14 +656,11 @@ def audio_start(wiring: Any) -> None:
         try:
             audio.start_watch(popen=p.popen)
             if wiring.main.closed.is_set():
-                audio.stop_watch()              # the Home ended while the observer was starting
+                audio.stop_watch()
                 return
-            # Controller via cable/dongle (E75): audio output per setting, microphone as input
             for step in (audio.apply_controller_output, audio.prefer_controller_mic):
                 try:
                     if step() is True and step is audio.apply_controller_output:
-                        # WirePlumber was restarted: the page's audio output is gone with it. Once the sinks are back,
-                        # put the UI streams on the sink and have the page rebuild its output (sound.js "audio.restarted").
                         import time
                         time.sleep(3.0)
                         audio.follow_own_streams()
@@ -738,11 +706,10 @@ def request_volume(wiring: Any) -> None:
 def audio_changed(wiring: Any) -> None:
     """The observer reports a change from outside (bundled, from a worker thread)."""
     request_volume(wiring)
-    mute_background(wiring)                     # a new stream of an app in the background is silenced at once
+    mute_background(wiring)
     _emit_changed(wiring, "audio")
 
 
-# ================================================================ Settings tree
 def _emit_changed(wiring: Any, page_id: str) -> None:
     app = wiring.app
     wiring.main.post(lambda: app.rpc.emit("settings.changed", {"page": page_id}))
@@ -823,7 +790,7 @@ def backup_settings(app: Any) -> str | None:
     path = getattr(app.config, "path", None) or paths.settings_file()
     writer = getattr(app, "writer", None)
     if writer is not None and hasattr(writer, "flush"):
-        writer.flush(2.0)                       # whatever is still in the writer thread belongs to it
+        writer.flush(2.0)
     try:
         with open(path, "rb") as f:
             data = f.read()
@@ -857,12 +824,12 @@ def reset_settings(app: Any) -> None:
     tree = wiring.tree
     display = tree.area("display") if tree is not None else None
     if display is not None and hasattr(display, "apply_on_start"):
-        display.apply_on_start()                # also writes "HDR off" explicitly
+        display.apply_on_start()
         push_hdr(wiring)
     if wiring.perf is not None:
         _perf_job(wiring, wiring.perf.refresh)
     if wiring.audio is not None:
-        wiring.audio.request_tv()               # audio.sink is empty again: the TV
+        wiring.audio.request_tv()
     push_ui(wiring)
 
 
@@ -917,16 +884,12 @@ def build_extra(wiring: Any) -> dict:
         return upd
 
     def power(action: str) -> None:
-        # The settings rows ask for themselves (confirm-action), also about running games:
-        # the core then does not ask again (confirmed=True). Only if a busy_check
-        # reports something (installation, prefix copy, system update) does it pose its own question with exactly
-        # these sentences, because not every row names them (E31).
         def run() -> Any:
             busy = getattr(wiring, "busy", None)
             return app.power.do(action, not (callable(busy) and busy()))
         try:
             work = main.call(run)
-        except RpcError as e:                   # “An operation is already running.” (an operation is already running)
+        except RpcError as e:
             raise _settings_error(e.message) from None
         if isinstance(work, Future):
             work.add_done_callback(app.power.tell_failed)
@@ -941,7 +904,7 @@ def build_extra(wiring: Any) -> dict:
     def launch(entry_id: str) -> None:
         fn = _late("launch", "launch_entry")
         if fn is not None:
-            fn(app, entry_id)                   # raises LaunchError with a German sentence
+            fn(app, entry_id)
         else:
             main.call(app.shell.launch, entry_id)
 
@@ -957,7 +920,6 @@ def build_extra(wiring: Any) -> dict:
         out = []
         for e in (fn(app) or []) if fn is not None else []:
             if isinstance(e, dict) and e.get("id"):
-                # the storage page measures the folder under "path"
                 out.append({**e, "path": e.get("path") or e.get("install_dir") or ""})
         return out
 
@@ -974,7 +936,6 @@ def build_extra(wiring: Any) -> dict:
         return result if isinstance(result, dict) else {}
 
     def steam_account() -> dict:
-        # display only: an error while reading the Steam files must not cost the page
         try:
             fn = _late("library", "steam_account")
             if fn is not None:
@@ -1012,7 +973,6 @@ def build_extra(wiring: Any) -> dict:
         return fn(app)
 
     def art_sources() -> list:
-        # Is SteamGridDB resting after failures? The key row under Home screen says so (E99)
         fn = _late("art", "sources_state")
         return (fn(app) or []) if fn is not None else []
 
@@ -1022,8 +982,6 @@ def build_extra(wiring: Any) -> dict:
         "apply_display": lambda: main.call(app.focus.apply_session_defaults),
         "pads": lambda: pads_for_settings(wiring),
         "power": power,
-        # Game = game/emulator; media apps, browser and desktop are not (finding 2026-10-14:
-        # the confirmation otherwise spoke of the "running game" when only YouTube was running)
         "game_running": lambda: any(k in ("game", "emulator") for k in running_kinds()),
         "running_kinds": running_kinds,
         "busy": lambda: busy_sentences(wiring),
@@ -1044,24 +1002,18 @@ def build_extra(wiring: Any) -> dict:
         "release_dir": paths.release_dir(),
         "connector": _connector(),
         "games_disk": (src.games_disk if src is not None and src.games_disk else None) or paths.games_disk(),
-        # Updates (updates.py): search, Proton; late-bound, the search starts only after startup
         "updates": lambda: getattr(wiring, "update_watch", None),
         "aurelia_update": aurelia_update,
         "bt_hci": lambda: bt_hci(wiring),
-        # Proton versions (E101/E102): the queue from wiring_proton, late-bound (part "proton")
         "proton": lambda: getattr(wiring, "proton_jobs", None),
-        # E103: services of the parts that hook in only after this one (wiring.PARTS), late-bound:
-        # deps.extra["late"]("<name>") -> getattr(wiring, name) or None (nothing private)
         "late": lambda name: getattr(wiring, name, None) if isinstance(name, str) and not name.startswith("_") else None,
     }
     if src is not None:
         extra["steam_roots"] = [src.steam_root]
         extra["compat_tools_dirs"] = _compat_dirs(app, wiring)
     if paths.test_mode():
-        # The TV on the real connector is none of a test run's business (connector from _connector, E104)
         from .settings import drm_modes
         extra["drm_summary"] = lambda: drm_modes.summarize(extra.get("connector") or "", None, None)
-    # For tests and test runs: plug in stand-ins (bluez, os_update_helper, ostree_lister …)
     extra.update(getattr(wiring, "extra_overrides", None) or {})
     return {k: v for k, v in extra.items() if v is not None}
 
@@ -1091,7 +1043,7 @@ def setup_settings(wiring: Any) -> None:
         row_id = str(params.get("id", ""))
         try:
             if kind == "reset":
-                out = tree.reset(row_id)            # settings.reset {id}: to the row's default
+                out = tree.reset(row_id)
             else:
                 call = tree.set if kind == "set" else tree.action
                 out = call(row_id, params.get("value"))
@@ -1106,7 +1058,7 @@ def setup_settings(wiring: Any) -> None:
         return out
 
     def page(params: dict) -> dict:
-        return tree.page(str(params.get("id", "")))        # returns a notice page on errors
+        return tree.page(str(params.get("id", "")))
 
     def action(params: dict) -> Future:
         """settings.action {id, value?, confirmed?}. Zeilen vom Typ confirm-action (Unumkehrbares:
@@ -1132,7 +1084,7 @@ def setup_settings(wiring: Any) -> None:
         def settle(fut: Future) -> None:
             try:
                 out.set_result(fut.result())
-            except BaseException:               # forward wirft nie; zur Sicherheit
+            except BaseException:
                 _log.exception("settings.action %s", row_id)
                 out.set_result({"error": True, "message": GENERIC_ERROR})
 
@@ -1147,7 +1099,7 @@ def setup_settings(wiring: Any) -> None:
                 return
             wiring._bg(forward, "action", params).add_done_callback(settle)
 
-        def step(first: Future) -> None:        # main loop (the confirmation belongs to the shell)
+        def step(first: Future) -> None:
             try:
                 kind, value_or_question = first.result()
             except BaseException:
@@ -1160,7 +1112,6 @@ def setup_settings(wiring: Any) -> None:
             q = value_or_question
             confirm = getattr(app.shell, "confirm", None)
             if not callable(confirm):
-                # nobody can ask: better do nothing and return the sentence
                 out.set_result({"error": True, "message": "This needs to be confirmed first.", "confirm": q})
                 return
             _log.info("settings.action %s: confirmation in the overlay (%s)", row_id, q.get("title"))
@@ -1189,8 +1140,6 @@ def started(wiring: Any) -> None:
     app = wiring.app
     inp = app.input
     if hasattr(inp, "on_type_error"):
-        # If typing on the on-screen keyboard fails (no window with keyboard focus), it should
-        # be visible on screen and not only in the log
         inp.on_type_error = lambda text: app.notify.push("Typing didn't work", str(text), icon="warn")
     if hasattr(inp, "on_idle_off"):
         inp.on_idle_off = lambda pad: idle_off(wiring, pad)
@@ -1202,7 +1151,7 @@ def started(wiring: Any) -> None:
         if shell_cb:
             shell_cb()
         if wiring.tree is not None:
-            wiring.tree.changed("accessories")  # page “Accessories” (accessories) shows the pads
+            wiring.tree.changed("accessories")
     inp.on_pads_changed = pads_changed
     start_idle(wiring)
     start_capture(wiring)
@@ -1230,7 +1179,7 @@ def bt_hci(wiring: Any) -> str:
 
 
 
-UPDATE_PAGES = ("system.apps", "system.software", "system", "updates")      # E133: the "Updates" overview
+UPDATE_PAGES = ("system.apps", "system.software", "system", "updates")
 
 
 def show_updates(wiring: Any) -> None:
@@ -1255,8 +1204,8 @@ def setup_updates(wiring: Any) -> Any:
     from . import updates
     from .library.apps import APPS, CHROME
     app = wiring.app
-    names = {row[3]: row[1] for row in APPS if row[2] == "flatpak"}    # (id, title, kind, target, …): E105 appends fields
-    names[CHROME] = "Google Chrome"             # the "Browser" tile has been the own browser since E59
+    names = {row[3]: row[1] for row in APPS if row[2] == "flatpak"}
+    names[CHROME] = "Google Chrome"
 
     def os_state() -> tuple[bool, str]:
         _system, updater = _updater(wiring)
@@ -1281,7 +1230,7 @@ def setup_updates(wiring: Any) -> Any:
         return updates.proton_update(d, _http_json) if d else None
 
     def games() -> list:
-        return []                       # no store games to update
+        return []
 
     def steam_games() -> list:
         from .store import steam_updates
@@ -1290,7 +1239,7 @@ def setup_updates(wiring: Any) -> Any:
     def publish(found: dict) -> None:
         gate = getattr(wiring, "steam_update_gate", None)
         if gate is not None and isinstance(found.get("steam"), list):
-            gate.feed(found["steam"])           # opening a game with an update then asks at once
+            gate.feed(found["steam"])
         apps_n = [a for a in found.get("apps") or [] if not a.get("runtime")]
         value = {"os": bool(found.get("os")), "apps": len(apps_n),
                  "runtimes": len(found.get("apps") or []) - len(apps_n),
@@ -1309,15 +1258,12 @@ def setup_updates(wiring: Any) -> Any:
         wiring.main.post(show)
 
     def install(rel: dict, progress: Callable[[int], None]) -> str:
-        # One way (E101/E102): via the Proton queue if the part "proton" is present (one at a time),
-        # otherwise directly; both load via proton_repair.install
         jobs = getattr(wiring, "proton_jobs", None)
         if jobs is not None and callable(getattr(jobs, "install_wait", None)):
             return jobs.install_wait(rel["name"], progress, size=int(rel.get("size") or 0))
         return updates.install_proton(rel, compat_dir(), progress)
 
     def leftovers() -> None:
-        # Leftovers of a download that broke off with the last Home (E99); never during a download
         d = compat_dir()
         if d and watch.busy_text() is None:
             updates.cleanup_proton(d)
@@ -1328,7 +1274,6 @@ def setup_updates(wiring: Any) -> Any:
         lambda title, body: app.notify.push(title, body, icon="update"),
         lambda seconds, fn: sched.later(seconds * 1000, fn), wiring._bg, proton_installer=install, changed=changed)
     wiring.update_watch = watch
-    # Power off, log out and sleep mode ask for confirmation while Proton is downloading (otherwise it would break off)
     wiring.busy_checks.append(watch.busy_text)
     wiring.after_ready.append(lambda: wiring._bg(leftovers))
     return watch
@@ -1346,7 +1291,6 @@ def after_resume(wiring: Any) -> None:
     p = part(wiring)
     if p.closed or not p.update_armed:
         return
-    # check_if_due compares with the wall clock: if no day has passed, it does not ask the helper at all
     p.scheduler.cancel(p.resume_timer)
     p.resume_timer = p.scheduler.later(UPDATE_RESUME_S, lambda: None if p.closed else update_check(wiring))
 
@@ -1374,9 +1318,6 @@ def start_idle(wiring: Any) -> None:
     if not hasattr(shell, "open_saver") or not callable(getattr(inp, "idle_seconds", None)):
         return
 
-    # Locks at logind are read by a worker thread (busctl, up to 5 s): the check runs in the
-    # main loop, in the last minute every 10 s and, as long as a download keeps sleep
-    # from happening, for hours (E21, E99)
     inhibit: dict = {"at": None, "value": [], "pending": False}
 
     def read_inhibitors() -> None:
@@ -1392,14 +1333,14 @@ def start_idle(wiring: Any) -> None:
         if (age is None or age >= LOGIND_FRESH_S) and not inhibit["pending"]:
             inhibit["pending"] = True
             wiring._bg(read_inhibitors)
-            at = inhibit["at"]                  # a worker thread in the test handles it immediately
+            at = inhibit["at"]
             age = None if at is None else time.monotonic() - at
         if age is None or age >= LOGIND_STALE_S:
-            return ["Checking what's preventing sleep."]    # wait one beat instead of guessing
+            return ["Checking what's preventing sleep."]
         return list(inhibit["value"])
 
     def blockers() -> list:
-        out = list(wiring.busy())               # installation, prefix copy, store, system update
+        out = list(wiring.busy())
         if any(d.get("state") in ("running", "queued") for d in (app.state.value("downloads") or []) if isinstance(d, dict)):
             out.append("A download is running.")
         ops = getattr(wiring, "file_ops", None)
@@ -1407,7 +1348,6 @@ def start_idle(wiring: Any) -> None:
             out.append("A file operation is running.")
         if getattr(app.power, "busy", None) or shell.ending:
             out.append("A power action is already in progress.")
-        # ask logind only if nothing else keeps sleep from happening
         return out or inhibitors()
 
     def suspend() -> None:
@@ -1424,8 +1364,6 @@ def start_idle(wiring: Any) -> None:
         shell.sched, app.config, inp.idle_seconds, shell.front_kind, saver, blockers,
         lambda title, body: app.notify.push(title, body, icon="power", important=True), suspend)
     wiring.idle.start()
-    # Woke up: idle counts anew, a hint without a controller (Shell.after_resume), due
-    # update searches follow (after_resume), then the parts' hooks (E142: wake the TV)
     def on_resume() -> None:
         for fn in (wiring.idle.resumed, shell.after_resume, lambda: after_resume(wiring),
                    *list(getattr(wiring, "resume_hooks", None) or [])):
@@ -1471,7 +1409,7 @@ def idle_off(wiring: Any, pad: dict) -> None:
             device = next((d for d in accessories.bt_state()["devices"]
                            if str(d.get("mac", "")).upper() == ident.upper() and d.get("connected")), None)
             if device is None:
-                return                          # on the cable or already gone
+                return
             rc, _out, err = write3(bluez.cmd_disconnect(device["path"]), timeout=15)
         except Exception:
             _log.exception("Disconnecting pad %s", ident)
@@ -1499,7 +1437,6 @@ def cable_pad(wiring: Any, pad: dict) -> None:
     wiring._bg(work)
 
 
-# ================================================================ sys.state
 def push_network(wiring: Any, fresh: bool = False) -> None:
     """Worker thread: network for status bar and Control Center."""
     tree = wiring.tree
@@ -1537,8 +1474,6 @@ def _updater(wiring: Any) -> tuple[Any, Any]:
     tree = wiring.tree
     system = tree.area("system") if tree is not None else None
     updater = getattr(system, "updater", None)
-    # In test mode the updater is switched off (except with a stand-in script plugged in):
-    # then neither is anything searched here nor is the state of the real system read.
     if updater is None or not getattr(updater, "enabled", False):
         return None, None
     return system, updater
@@ -1565,7 +1500,6 @@ def push_update_badge(wiring: Any) -> None:
     except Exception:
         _log.exception("Update badge")
         return
-    # plus apps, Proton and games (updates.py; runtimes alone do not make a dot)
     found = getattr(getattr(wiring, "update_watch", None), "found", None) or {}
     others = any(not a.get("runtime") for a in found.get("apps") or []) or bool(found.get("proton")) \
         or bool(found.get("games")) or _launcher_new(wiring)
@@ -1623,7 +1557,6 @@ def setup_state(wiring: Any) -> None:
     p.tick_timer = p.scheduler.later(STATE_TICK_S, tick)
 
 
-# ================================================================ Display
 def display_apply(wiring: Any) -> None:
     """Worker thread: write the saved display state to Gamescope (start, after a
     change of output) and report the HDR state. Also ends a trial period that survived a
@@ -1646,22 +1579,21 @@ def _size_changed(wiring: Any) -> None:
     if p.closed:
         return
 
-    def settled() -> None:                  # worker thread: do not touch the handle, the main loop resets it
+    def settled() -> None:
         tree = wiring.tree
         display = tree.area("display") if tree is not None else None
         if display is not None and hasattr(display, "refresh"):
             try:
-                display.refresh()               # re-read TV data, have the page redrawn
+                display.refresh()
             except Exception:
                 _log.exception("Re-reading display data")
         display_apply(wiring)
         if wiring.perf is not None:
-            _perf_job(wiring, wiring.perf.refresh)    # font size “Automatic” (automatic) follows the screen height
+            _perf_job(wiring, wiring.perf.refresh)
     p.scheduler.cancel(p.size_timer)
     p.size_timer = p.scheduler.later(SIZE_SETTLE_S, settled)
 
 
-# ================================================================ Network
 def net_start(wiring: Any) -> None:
     """Worker thread, after the ready signal: start the observer for the network."""
     p = part(wiring)
@@ -1674,23 +1606,21 @@ def net_start(wiring: Any) -> None:
         p.scheduler.cancel(p.net_timer)
         p.net_timer = p.scheduler.later(NET_DEBOUNCE_S, changed)
 
-    def changed() -> None:                  # worker thread, like settled above: do not touch the handle
+    def changed() -> None:
         push_network(wiring, fresh=True)
-        _emit_changed(wiring, "network")        # an open network page redraws
+        _emit_changed(wiring, "network")
     p.net = NetWatch(event, popen=p.popen)
     p.net.start()
     if p.closed:
         p.net.stop()
 
 
-# ================================================================ Proton
 def _compat_dirs(app: Any, wiring: Any = None) -> list[str]:
-    # wiring explicitly: when hooking in, app.wiring is not set yet (setup() sets it at the end)
     src = getattr(wiring if wiring is not None else getattr(app, "wiring", None), "sources", None)
     if src is not None and getattr(src, "steam_root", None):
         return [os.path.join(src.steam_root, "compatibilitytools.d")]
     if paths.test_mode():
-        return []                               # in test mode never the user's real folder
+        return []
     return [os.path.join(paths.home(), ".local", "share", "Steam", "compatibilitytools.d")]
 
 
@@ -1725,7 +1655,7 @@ def resolve_proton(app: Any) -> str:
     return name
 
 
-PROTON_CHOICES_S = 60.0          # the read list of Proton builds is valid this long
+PROTON_CHOICES_S = 60.0
 
 
 def proton_choices(wiring: Any) -> None:
@@ -1761,12 +1691,11 @@ def _proton_hook(wiring: Any) -> Callable[[Any, dict], None]:
         if isinstance(choices, dict):
             choices["proton"] = [dict(b) for b in p.proton_builds]
             if aurelia:
-                choices["aurelia"] = True           # the choice goes to `aurelia play --proton` (launch.steam_launcher)
+                choices["aurelia"] = True
                 return
             d = entry.detail
             if not (d.get("epic") or d.get("launcher") or d.get("launcher_app")):
                 from .launch import winerun
-                # like the starters: in test mode the stand-ins' home (wiring_launch.make_context)
                 home = (getattr(getattr(wiring, "launch", None), "home", None)
                         or getattr(getattr(wiring, "sources", None), "home", None)
                         or ("" if paths.test_mode() else paths.home()))
@@ -1775,14 +1704,13 @@ def _proton_hook(wiring: Any) -> Callable[[Any, dict], None]:
     return hook
 
 
-# ================================================================ Hooking in
 def _defaults() -> dict:
     """Defaults of all keys of this part (the table in config.py lists them too; it wins)."""
     from . import perf
     from .settings import accessibility, display, games, home, notifications
     out: dict = {}
     for table in (perf.DEFAULTS, display.DEFAULTS, games.DEFAULTS, games.SAVES_DEFAULTS, home.DEFAULTS,
-                  notifications.DEFAULTS, accessibility.DEFAULTS):     # SAVES_DEFAULTS: save games (E99)
+                  notifications.DEFAULTS, accessibility.DEFAULTS):
         out.update(table)
     out.update({"audio.ui_sounds": True, "audio.ui_volume": 0.6, "audio.ui_pack": "couch", "audio.sink": "", "notify.seconds": 5,
                 "input.idle_off_minutes": 0, "input.rumble": True,
@@ -1799,23 +1727,18 @@ def extend(wiring: Any) -> None:
     except Exception:
         _log.exception("Registering settings defaults")
 
-    # --- Display: at start and after every size change of the root
     wiring.after_ready.append(lambda: wiring._bg(display_apply, wiring))
     app.gs.watch(lambda what: _size_changed(wiring) if what == "size" else None)
 
-    # --- Network: observer instead of polling
     wiring.after_ready.append(lambda: wiring._bg(net_start, wiring))
 
-    # --- Bluetooth: catch up the trial period of a crashed Home (marker in the state folder)
     wiring.after_ready.append(lambda: wiring._bg(bt_trial_restore, wiring))
 
-    # --- Choice of Proton version per game: read the list after startup, lib.get passes it through
     hooks = getattr(getattr(app, "library", None), "detail_hooks", None)
     if isinstance(hooks, list):
         hooks.append(_proton_hook(wiring))
         wiring.after_ready.append(lambda: wiring._bg(proton_choices, wiring))
 
-    # --- System update: once a day after startup (E32); nothing in test mode
     def update_run() -> None:
         if p.closed:
             return
@@ -1828,12 +1751,11 @@ def extend(wiring: Any) -> None:
     def update_arm() -> None:
         if _updater(wiring)[1] is None:
             return
-        wiring._bg(push_update_badge, wiring)   # show right away what the last search found
+        wiring._bg(push_update_badge, wiring)
         p.update_timer = p.scheduler.later(UPDATE_FIRST_S, update_run)
         p.update_armed = True
     wiring.after_ready.append(update_arm)
 
-    # --- Power off/log out: not in the middle of a system update
     def update_busy() -> str | None:
         tree = wiring.tree
         system = tree.area("system") if tree is not None else None

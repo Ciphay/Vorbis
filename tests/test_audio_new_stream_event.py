@@ -43,7 +43,7 @@ class NewStreamEventTest(unittest.TestCase):
     def test_a_removed_or_changed_sink_input_does_not(self):
         a = service()
         a.handle_event("Event 'remove' on sink-input #688")
-        a.handle_event("Event 'change' on sink-input #688")      # our own mute/volume writes: no loop
+        a.handle_event("Event 'change' on sink-input #688")
         self.assertEqual(a.scheduler.timers, [])
 
     def test_the_old_events_still_work(self):

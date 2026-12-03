@@ -1,7 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
-<!-- Eigene Symbole (keine fremde Grafik). Raster 24x24, Linie 2, runde Enden, eine Farbe (currentColor).
-     Gefüllte Formen tragen class="ic-f". Die Zeichenregeln stehen in css/base.css (#sprite symbol …);
-     js/core/dom.js setzt diese Datei als Sprite ins Dokument, gezeichnet wird mit icon("name"). -->
 <symbol id="home" viewBox="0 0 24 24"><path class="ic-f" d="M12 3 2.5 11.2h2.7V20a1 1 0 0 0 1 1h4.3v-6h3v6h4.3a1 1 0 0 0 1-1v-8.8h2.7z"/></symbol>
 <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" stroke-width="2.6"/><path d="m15.2 15.2 5.3 5.3" stroke-width="3"/></symbol>
 <symbol id="gear" viewBox="0 0 24 24"><path class="ic-f" fill-rule="evenodd" d="M10.3 2h3.4l.5 2.6 1.6.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.6 2.4.5v3.4l-2.6.5-.7 1.6 1.5 2.2-2.4 2.4-2.2-1.5-1.6.7-.5 2.6h-3.4l-.5-2.6-1.6-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.6L2 13.7v-3.4l2.6-.5.7-1.6-1.5-2.2 2.4-2.4 2.2 1.5 1.6-.7zM12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/></symbol>
@@ -25,7 +22,6 @@
 <symbol id="power" viewBox="0 0 24 24"><path d="M12 2.500v9" stroke-width="2.400"/><path d="M6.800 6.200a8 8 0 1 0 10.400 0" stroke-width="2.400"/></symbol>
 <symbol id="moon" viewBox="0 0 24 24"><path class="ic-f" d="M20.500 14.500A8.500 8.500 0 0 1 9.500 3.500a8.500 8.500 0 1 0 11 11z"/></symbol>
 <symbol id="restart" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.600-5.900M20 3.500v4h-4" stroke-width="2.400"/></symbol>
-<!-- Oberfläche neu starten: Bildschirm mit kleinem Kreispfeil (anders als „restart“ = ganzer Rechner) -->
 <symbol id="restart-screen" viewBox="0 0 24 24"><rect x="2.500" y="3.500" width="19" height="13" rx="1.800"/><path d="M8 20.500h8M12 16.500v4"/><path d="M15.300 10a3.300 3.300 0 1 1-1.100-2.500M15.500 6.300v2.200h-2.200" stroke-width="1.800"/></symbol>
 <symbol id="desktop" viewBox="0 0 24 24"><rect x="2.500" y="4" width="19" height="12.500" rx="1.800"/><path d="M8 20.500h8M12 16.500v4"/></symbol>
 <symbol id="terminal" viewBox="0 0 24 24"><rect x="2.500" y="4" width="19" height="16" rx="2.200"/><path d="m6.500 9 3 3-3 3M12 15.500h5"/></symbol>
@@ -61,7 +57,6 @@
 <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19" stroke-width="2.400"/></symbol>
 <symbol id="tv" viewBox="0 0 24 24"><rect x="2.500" y="5.500" width="19" height="12.500" rx="1.800"/><path d="m8.500 2.500 3.500 3 3.500-3M7.500 21h9"/></symbol>
 <symbol id="film" viewBox="0 0 24 24"><rect x="3" y="3.500" width="18" height="17" rx="2"/><path d="M7.500 3.500v17m9-17v17M3 8h4.500M3 12h4.500M3 16h4.500m9-8H21m-4.500 4H21m-4.500 4H21"/></symbol>
-<!-- E120: Mediengalerie (Bild mit Bergen und Sonne) -->
 <symbol id="image" viewBox="0 0 24 24"><rect x="2.500" y="4" width="19" height="16" rx="2"/><circle cx="8.500" cy="9.500" r="1.800"/><path d="m3 17.500 5.500-5 4 3.500 3-2.500 5.500 4.500"/></symbol>
 <symbol id="emulator" viewBox="0 0 24 24"><rect x="5.500" y="2.500" width="13" height="19" rx="2"/><rect x="8" y="5" width="8" height="6" rx=".8"/><path d="M8.500 15.500h3m-1.500-1.500v3"/><circle class="ic-f" cx="15" cy="15" r="1"/><circle class="ic-f" cx="13.500" cy="17.500" r="1"/></symbol>
 <symbol id="steam" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><circle cx="15" cy="9.500" r="2.800"/><path d="m3 13.500 5.500 2.300M12.300 11.800 10 14.500"/><circle class="ic-f" cx="8.500" cy="16" r="2"/></symbol>
@@ -74,8 +69,6 @@
 <symbol id="btn-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4.600"/></symbol>
 <symbol id="btn-triangle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6.800 16.800 15H7.200z"/></symbol>
 <symbol id="btn-square" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 8h8v8H8z"/></symbol>
-<!-- E124: eigener, neutraler Pokal; je Stufe gefüllt in deren Farbe aus tokens.css (Block E124-trophies), Platin mit Stern.
-     Kein doppelter Bindestrich in Kommentaren: Das Sprite wird als XML gelesen (dom.js loadIcons). -->
 <symbol id="trophy" viewBox="0 0 24 24"><path d="M7 3.5h10v5a5 5 0 0 1-10 0zM7 5.5H4.5v1.2a3.3 3.3 0 0 0 3 3.3M17 5.5h2.5v1.2a3.3 3.3 0 0 1-3 3.3M12 13.5v3.5M9.2 17h5.6l.9 3.5H8.3z"/></symbol>
 <symbol id="trophy-bronze" viewBox="0 0 24 24"><g style="color:var(--c-tr-bronze)"><path class="ic-f" d="M6.5 3h11v5.5a5.5 5.5 0 0 1-11 0z"/><path d="M6.5 5.5H4.2v1.2a3.4 3.4 0 0 0 3.1 3.4M17.5 5.5h2.3v1.2a3.4 3.4 0 0 1-3.1 3.4M12 14v3"/><path class="ic-f" d="M8.8 16.5h6.4l1 4.5H7.8z"/></g></symbol>
 <symbol id="trophy-silver" viewBox="0 0 24 24"><g style="color:var(--c-tr-silver)"><path class="ic-f" d="M6.5 3h11v5.5a5.5 5.5 0 0 1-11 0z"/><path d="M6.5 5.5H4.2v1.2a3.4 3.4 0 0 0 3.1 3.4M17.5 5.5h2.3v1.2a3.4 3.4 0 0 1-3.1 3.4M12 14v3"/><path class="ic-f" d="M8.8 16.5h6.4l1 4.5H7.8z"/></g></symbol>

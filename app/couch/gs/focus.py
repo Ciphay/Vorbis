@@ -26,47 +26,33 @@ from . import GamescopeError  # noqa: E402
 _log = log.get("focus")
 
 APP_ID_MAX = 0x7FFFFFFF
-STEAM_CLIENT_APPID = 769            # Windows of Steam itself (client, notices): never rename
-# Window of a launcher while a game is starting through it (E94): this number belongs to no app,
-# Gamescope never shows it (from the range below our app IDs)
+STEAM_CLIENT_APPID = 769
 HIDDEN_APPID = 0x7EFFFFFE
-# As long as the game has not shown a window of its own, the launcher wants something (login, update, purchase):
-# so its windows become visible, otherwise only the loading screen would be seen
 REVEAL_AFTER_S = 60
-# Wine/Proton's own programs (desktop, controller helper, on-screen keyboard): their small windows
-# stay hidden together with the launcher and never count as "the game has arrived"
 WINE_HELPERS = frozenset({"explorer.exe", "xalia.exe", "tabtip.exe", "conhost.exe", "services.exe", "winedevice.exe",
                           "plugplay.exe", "svchost.exe", "rpcss.exe", "start.exe"})
-# Programs of the publishers' launchers and stores (lower case): their windows and processes are never "the game". Declared here for the
-# decision whether a game is still running (a launcher may stay alive after the game quit); spec.hide_windows is a different thing (hiding
-# the launcher's windows during the start) and is not changed by this list.
 LAUNCHER_PROGRAMS = frozenset({
     "upc.exe", "ubisoftconnect.exe", "ubisoftgamelauncher.exe", "ubisoftgamelauncher64.exe", "uplaywebcore.exe", "ubisoftextension.exe",
-    "uplayservice.exe", "ubisoftconnecthelper.exe",                                   # Ubisoft Connect
-    "battle.net.exe", "agent.exe", "blizzarderror.exe",                               # Battle.net
-    "rockstarservice.exe", "socialclubhelper.exe", "launcherpatcher.exe",             # Rockstar
-    "eadesktop.exe", "eabackgroundservice.exe", "origin.exe", "originwebhelperservice.exe", "eaconnect_microsoft.exe",   # EA
-    "epicgameslauncher.exe", "epicwebhelper.exe",                                     # Epic
-    "galaxyclient.exe", "galaxyclienthelper.exe", "galaxycommunication.exe",          # GOG Galaxy
-    "steam.exe", "steamwebhelper.exe", "steamservice.exe",                            # the Steam client inside Wine
+    "uplayservice.exe", "ubisoftconnecthelper.exe",
+    "battle.net.exe", "agent.exe", "blizzarderror.exe",
+    "rockstarservice.exe", "socialclubhelper.exe", "launcherpatcher.exe",
+    "eadesktop.exe", "eabackgroundservice.exe", "origin.exe", "originwebhelperservice.exe", "eaconnect_microsoft.exe",
+    "epicgameslauncher.exe", "epicwebhelper.exe",
+    "galaxyclient.exe", "galaxyclienthelper.exe", "galaxycommunication.exe",
+    "steam.exe", "steamwebhelper.exe", "steamservice.exe",
 })
-# Installers and error helpers that a launcher starts when signing in or updating (E99): their window
-# never counts as "the game has arrived", otherwise the loading screen would end, the launcher's mouse would switch off and the
-# launcher would stay hidden forever. Until the game, they stay hidden along with it, afterwards visible
-# (e.g. winedbg's error dialog when the game crashes)
 SETUP_HELPERS = frozenset({"vc_redist.x64.exe", "vc_redist.x86.exe", "vcredist_x64.exe", "vcredist_x86.exe",
                            "dxsetup.exe", "dxwebsetup.exe", "winedbg.exe", "crashpad_handler.exe"})
 OPAQUE = 0xFFFFFFFF
 MODES = ("hidden", "passive", "active")
-SETTLE_SECONDS = 3.0            # the root size must stay unchanged for this long (finding 19)
-NET_DELAY_MS = 200              # Gamescope assigns the app ID on its own; only check afterwards
-NET_RECHECK_MS = 2000           # and once more, in case Steam only tags the window later
-# A third-party writer of the list (Steam) is overwritten, but without continuous fire:
+SETTLE_SECONDS = 3.0
+NET_DELAY_MS = 200
+NET_RECHECK_MS = 2000
 REWRITE_LIMIT, REWRITE_WINDOW = 5, 10.0
 RESOLUTIONS = {"720p": (1280, 720), "1080p": (1920, 1080), "1440p": (2560, 1440), "2160p": (3840, 2160)}
 
 
-NUDGE_AFTER_MS = 2000       # how long Gamescope has time to list a tagged window before the size is re-read
+NUDGE_AFTER_MS = 2000
 NUDGE_TRIES = 8
 
 
@@ -98,29 +84,26 @@ class FocusManager:
         self._cfg = config
         self._settle = settle_seconds
         self.overlay_mode = "hidden"
-        self.requested: int | None = None      # app that should be in front (None = Home)
-        self._foreground: int | None = None    # app that, according to Gamescope, is in front
-        self._mru: list[int] = []              # those brought to the front last, first
+        self.requested: int | None = None
+        self._foreground: int | None = None
+        self._mru: list[int] = []
         self._xid = {"home": 0, "overlay": 0, "toast": 0}
-        self._toast_on = False                  # the notification window is drawn (its opacity is up)
+        self._toast_on = False
         self._listeners: list[Callable[[], None]] = []
-        # app_id -> programs whose windows stay hidden (spec.hide_windows, E94); the core defines
         self.hide_windows: Callable[[int], tuple] | None = None
-        # (app_id, revealed): the game shows its first window (False) or the launcher becomes visible (True)
         self.on_launcher: Callable[[int, bool], None] | None = None
-        self._hidden: dict[int, dict] = {}     # app_id -> {"xids": {xid: server}, "game": bool, "revealed": bool}
+        self._hidden: dict[int, dict] = {}
         self._app_options: dict[int, dict] = {}
         self._started = False
         self._settle_timer = 0
-        self._blur_fade = 0                     # timer of the blur fade-out when closing the overlay
+        self._blur_fade = 0
         self._net_timer = 0
         self._net_pending: set[int] = set()
         self._rewrites: list[float] = []
         self._rewrite_muted = False
-        self._window_takes: list[float] = []    # windows forced by third parties (E98), like _rewrites
+        self._window_takes: list[float] = []
         self._window_muted = False
 
-    # ------------------------------------------------------------ Interface
     @property
     def foreground(self) -> int | None:
         """Our app ID on the base layer, None = Home. Stays on the game, even while
@@ -138,11 +121,8 @@ class FocusManager:
         elif role == "overlay":
             self._xid["overlay"] = xid
             self._gs.set("STEAM_OVERLAY", [1], window=xid)
-            self._apply_overlay(blur=False)     # starts hidden (or in the current state)
+            self._apply_overlay(blur=False)
         elif role == "toast":
-            # Notifications and hint cards: a layer of their own above the overlay, never with input, shown only through the opacity.
-            # Measured in the nested Gamescope: several STEAM_OVERLAY windows are composed together (GAMESCOPE_EXTERNAL_OVERLAY is only
-            # drawn while it holds the input focus, which a notification must never take).
             self._xid["toast"] = xid
             self._gs.set("STEAM_OVERLAY", [1], window=xid)
             self._gs.set("STEAM_INPUT_FOCUS", [0], window=xid)
@@ -151,7 +131,7 @@ class FocusManager:
             raise ValueError("unknown role: %r" % (role,))
         sync = getattr(self._gs, "sync", None)
         if sync:
-            sync(0)                             # is on the server before GTK shows the window
+            sync(0)
 
     def _toast_opacity(self) -> int:
         return OPAQUE - 1 if self.overlay_mode != "hidden" else OPAQUE
@@ -170,8 +150,6 @@ class FocusManager:
         if xid:
             self._gs.set("_NET_WM_WINDOW_OPACITY", [self._toast_opacity() if on else 0], window=xid)
             if on:
-                # Measured in the nested Gamescope: with the main overlay hidden it only draws this second overlay window when its tag is
-                # written again after the opacity (a property change makes it look at the window again); the opacity alone is not enough.
                 self._gs.set("STEAM_OVERLAY", [1], window=xid)
 
     def start(self) -> None:
@@ -183,7 +161,6 @@ class FocusManager:
             if watch_windows:
                 watch_windows(self._on_map)
             self._cfg.on_change("display.", self._on_config)
-        # A forced window beats the list (01 2.4); remnants of that must not remain
         if self._gs.get("GAMESCOPECTRL_BASELAYER_WINDOW") is not None:
             self._gs.delete("GAMESCOPECTRL_BASELAYER_WINDOW")
         self.requested = None
@@ -211,7 +188,7 @@ class FocusManager:
         self._window_takes.clear()
         self._window_muted = False
         self._write_list()
-        self._foreign_window()                  # a request of our own beats a window forced by third parties
+        self._foreign_window()
         self._apply_resolution()
 
     def overlay(self, mode: str) -> None:
@@ -226,13 +203,9 @@ class FocusManager:
     def apply_session_defaults(self) -> None:
         """At start-up and 3 s after every change of the root size (Gamescope jumps between other
         connections on HDMI glitches; server 1 does not follow the output on its own)."""
-        # ITM lifts SDR content to HDR brightness: undesirable for a UI (01 5.3)
         self._set_if("GAMESCOPE_HDR_ITM_ENABLE", [0])
-        # No frame rate limit from here on (E23): GAMESCOPE_FPS_LIMIT does not limit in this Gamescope.
-        # The limit is set only by couch.perf via gamescopectl, only while an app is in the foreground.
         self._apply_resolution()
 
-    # ------------------------------------------------------------ Complementos
     def set_app_options(self, app_id: int, fps_limit: int | None = None,
                         resolution: str | None = None) -> None:
         """Per-app values (from the library item's options). resolution None = the
@@ -248,7 +221,6 @@ class FocusManager:
         gs.hdr_output_active(); the on-screen confirmation is up to whoever calls this."""
         self._gs.set("GAMESCOPE_DISPLAY_HDR_ENABLED", [1 if on else 0])
 
-    # ------------------------------------------------------------ Lista
     pending: tuple = ()
 
     def set_pending(self, app_ids: tuple) -> None:
@@ -263,13 +235,12 @@ class FocusManager:
         rest = [a for a in self.pending if a != self.requested]
         if self.requested is None:
             return [HOME_APPID] + rest
-        # the front one and Home, then apps that are still starting; other background apps are left out (module header)
         return [self.requested, HOME_APPID] + rest
 
     def _write_list(self) -> bool:
         want = self._desired()
         if self._gs.get("GAMESCOPECTRL_BASELAYER_APPID") == want:
-            return False                        # same: do not write, no new event
+            return False
         self._gs.set("GAMESCOPECTRL_BASELAYER_APPID", want)
         return True
 
@@ -305,7 +276,6 @@ class FocusManager:
         _log.warning("Externally forced window %s (GAMESCOPECTRL_BASELAYER_WINDOW) taken back", have)
         self._gs.delete("GAMESCOPECTRL_BASELAYER_WINDOW")
 
-    # ------------------------------------------------------------ Eventos
     def _guard(fn):                             # noqa: N805
         def wrapper(self, *args):
             try:
@@ -320,7 +290,7 @@ class FocusManager:
         if kind == "focus":
             self._refresh_foreground()
         elif kind == "apps":
-            self._write_list()                  # writes only if the list is no longer correct
+            self._write_list()
         elif kind == "baselayer":
             self._foreign_write()
         elif kind == "basewindow":
@@ -363,30 +333,23 @@ class FocusManager:
             except Exception:
                 _log.exception("Observer %r", fn)
 
-    # ------------------------------------------------------------ Overlay
     def _apply_overlay(self, blur: bool = True) -> None:
         xid = self._xid["overlay"]
         if xid:
             shown = self.overlay_mode != "hidden"
             grab = self.overlay_mode == "active"
-            # Always both things together: opacity 0 alone leaves the keyboard with the invisible overlay
-            # (01 3.1). Order such that it is never invisible while holding the input.
             if shown:
-                # Gamescope draws one STEAM_OVERLAY window that covers the screen as "the overlay": the most opaque, and on a tie the later
-                # one (the toast). The others are drawn on top as notifications. So while the overlay is up the toast window is made a
-                # hair less opaque (invisible to the eye): the overlay wins, and the notification stays on screen above it.
                 if self._toast_on:
                     self._set_toast_opacity()
                 self._gs.set("_NET_WM_WINDOW_OPACITY", [OPAQUE], window=xid)
                 self._gs.set("STEAM_INPUT_FOCUS", [1 if grab else 0], window=xid)
                 if self._toast_on:
-                    # Gamescope looks again only when a tag changes, not an opacity: write the overlay's tag again (same as toast_visible)
                     self._gs.set("STEAM_OVERLAY", [1], window=xid)
             else:
                 self._gs.set("STEAM_INPUT_FOCUS", [0], window=xid)
                 self._gs.set("_NET_WM_WINDOW_OPACITY", [0], window=xid)
                 if self._toast_on:
-                    self._set_toast_opacity()           # alone again: fully opaque
+                    self._set_toast_opacity()
         if blur:
             self._apply_blur()
 
@@ -401,7 +364,7 @@ class FocusManager:
         def tick() -> bool:
             state["i"] += 1
             t = min(1.0, state["i"] / steps)
-            eased = t * t * (3 - 2 * t)                     # smoothstep
+            eased = t * t * (3 - 2 * t)
             try:
                 self._gs.set("GAMESCOPE_BLUR_RADIUS", [max(0, round(r0 + (r1 - r0) * eased))])
             except Exception:
@@ -442,11 +405,10 @@ class FocusManager:
             height = self._gs.root_size()[1]
             target = max(8, round(height / 36))
             if self._blur_fade and getattr(self, "_blur_to", None) == target:
-                return                                      # the ramp-up is already under way
+                return
             self._stop_blur_fade()
             have = self._gs.get("GAMESCOPE_BLUR_MODE")
             if have != [2]:
-                # Opening animation: switch the mode on with the minimum radius and ramp up to the target
                 self._gs.set("GAMESCOPE_BLUR_RADIUS", [1])
                 self._gs.set("GAMESCOPE_BLUR_MODE", [2])
                 self._ramp_blur(1, target, self.BLUR_IN_MS)
@@ -455,19 +417,16 @@ class FocusManager:
             if cur != target:
                 self._ramp_blur(int(cur), target, max(80, int(self.BLUR_IN_MS * abs(target - cur) / target)))
             return
-        # 2 = always; "conditional" (1) would already fire with the mouse pointer (01 2.7)
         self._stop_blur_fade()
         self._set_if("GAMESCOPE_BLUR_MODE", [0], absent=[0])
 
     def _follow_size(self) -> None:
-        # Gamescope only pulls the overlay to the root size when showing it, not afterwards (E6)
         xid = self._xid["overlay"]
         resize = getattr(self._gs, "resize_window", None)
         if xid and resize:
             width, height = self._gs.root_size()
             resize(xid, width, height)
 
-    # ------------------------------------------------------------ Defaults
     def _set_if(self, name: str, values: list[int], absent: list[int] | None = None) -> None:
         """Writes only in case of a difference. absent: value that an absent property corresponds to."""
         have = self._gs.get(name)
@@ -477,7 +436,7 @@ class FocusManager:
 
     def _apply_resolution(self) -> None:
         if not getattr(self._gs, "has_game_server", True):
-            return                              # only an Xwayland: Home would be included
+            return
         native = self._gs.root_size()
         app = self.requested if self.requested is not None else (self._mru[0] if self._mru else None)
         text = self._app_options.get(app, {}).get("resolution") if app is not None else None
@@ -486,8 +445,7 @@ class FocusManager:
         target = parse_resolution(text, native)
         current = getattr(self._gs, "game_root_size", None)
         if current is not None and tuple(current()) == target:
-            return                              # Gamescope deletes the property after reading it:
-        #                                         so compare with the root of server 1
+            return
         self._gs.set("GAMESCOPE_XWAYLAND_MODE_CONTROL", [1, target[0], target[1], 0])
 
     def _hdr_at_start(self) -> None:
@@ -496,17 +454,14 @@ class FocusManager:
         if want and have != [1]:
             self.set_hdr(True)
         elif not want and have and have[0] != 0:
-            # on, but never confirmed on screen (hang in the middle of the confirmation): revert
             self.set_hdr(False)
 
-    # ------------------------------------------------------------ Safety net for windows without app ID
     def _on_map(self, server: int, xid: int) -> None:
         if server != (1 if getattr(self._gs, "has_game_server", True) else 0):
             return
         self._net_pending.add(xid)
         if not self._net_timer:
             self._net_timer = GLib.timeout_add(NET_DELAY_MS, self._net_check)
-        # Steam's overlay sometimes only sets its number after appearing: check once more
         GLib.timeout_add(NET_RECHECK_MS, self._recheck, xid)
 
     def _recheck(self, xid: int) -> bool:
@@ -583,24 +538,20 @@ class FocusManager:
                 continue
             if tag:
                 if is_app_id(tag) or tag == STEAM_CLIENT_APPID:
-                    continue                    # already our number, or a window of Steam itself
-                # Only a game under Steam's own reaper with exactly its number, and above that
-                # our reaper (Steam game as console app); everything else stays as it is
+                    continue
                 steam = tree.find_reaper(pid)
                 own = self._own_reaper(steam[0]) if steam and steam[1] == tag and not is_app_id(steam[1]) else None
                 if own is not None:
                     _log.info("Window 0x%x (PID %d) carries Steam's number %d, setting STEAM_GAME=%d", xid, pid, tag, own[1])
                     self._gs.set("STEAM_GAME", [own[1]], window=xid, server=server)
                 continue
-            # With an app number of ours. A number equal to the window's is just Gamescope's feature (game inside
-            # the Steam Linux Runtime container, where it does not find the reaper by PID)
             if any(x == xid and is_app_id(app) and p == pid for x, app, p in listed):
-                continue                        # Gamescope kennt es schon
+                continue
             found = tree.find_reaper(pid)
             if found is not None and not is_app_id(found[1]):
-                found = self._own_reaper(found[0])  # game under Steam's reaper, above it our reaper
+                found = self._own_reaper(found[0])
             if found is None or not is_app_id(found[1]):
-                found = self._reaper_by_game_id(pid)    # game started by the Aurelia daemon, outside our parent chain
+                found = self._reaper_by_game_id(pid)
             if found is None or not is_app_id(found[1]):
                 continue
             _log.info("Window 0x%x (PID %d) without app ID, setting STEAM_GAME=%d", xid, pid, found[1])
@@ -648,18 +599,18 @@ class FocusManager:
             return False
         program = argv0.replace("\\", "/").rsplit("/", 1)[-1].lower()
         if app_id not in self._hidden and len(self._hidden) >= 16:
-            self._hidden.pop(next(iter(self._hidden)))      # initializations that ended long ago
+            self._hidden.pop(next(iter(self._hidden)))
         state = self._hidden.setdefault(app_id, {"xids": {}, "game": False, "revealed": False})
         setup = program in SETUP_HELPERS
         if program not in names and program not in WINE_HELPERS and not setup:
             if not state["game"]:
-                state["game"] = True            # the game itself: launcher windows stay hidden
+                state["game"] = True
                 self._launcher_event(app_id, False)
             return False
         if state["revealed"]:
-            return False                        # the launcher wants something from you: stays visible
+            return False
         if setup and state["game"]:
-            return False                        # after the game has started: leave the error dialog visible
+            return False
         if not state["xids"] and not state["game"]:
             GLib.timeout_add_seconds(REVEAL_AFTER_S, self._reveal_launcher, app_id)
         state["xids"][xid] = server
@@ -678,7 +629,7 @@ class FocusManager:
         for xid, server in state["xids"].items():
             try:
                 self._gs.set("STEAM_GAME", [app_id], window=xid, server=server)
-            except GamescopeError as e:          # window already closed
+            except GamescopeError as e:
                 _log.debug("Window 0x%x: %s", xid, e)
         self._launcher_event(app_id, True)
         return False

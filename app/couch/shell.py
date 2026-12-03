@@ -37,67 +37,53 @@ _log = log.get("shell")
 HIDDEN, PASSIVE, ACTIVE = "hidden", "passive", "active"
 GAME_KINDS = ("game", "emulator")
 
-SETTLE_POLL_MS = 30         # interval at which a neutral pad is waited for
-SETTLE_MAX_S = 3.0          # if a key sticks, the game continues anyway afterwards
-CLOSE_GRACE_MS = 250        # for this long the page may show its closing before the window disappears
-# Only these may be paused by the per-game switch (4.5). Today the same kinds as GAME_KINDS, but
-# a different question ("may stand still" instead of "counts as a game"); hence its own name, one source (E99)
+SETTLE_POLL_MS = 30
+SETTLE_MAX_S = 3.0
+CLOSE_GRACE_MS = 250
 FREEZABLE_KINDS = GAME_KINDS
-FORCE_STOP_TRIES = 45                       # cancelling a launch: how often (one a second) Aurelia is asked to kill the game that has not shown up yet
-LAUNCH_SETTLE_S = 8.0                      # after Play, switching to another running app is ignored this long while the loading screen shows
-# ui.open screens only the Home page has or that need it (the end of the console, starting a program): they bring the Home to the front.
-# Every other screen opens in the overlay's screen host, over the running game, and falls back to the Home only if that page lacks it.
+FORCE_STOP_TRIES = 45
+LAUNCH_SETTLE_S = 8.0
 HOME_SCREENS = frozenset({"power-ending", "launch"})
-_SCREEN = re.compile(r"^[a-z][a-z0-9-]{0,39}$")     # ui.open: name of a page screen
-OWN_WORDS = "MESSAGE: "        # this is how the sentence of a launch helper begins in the log (E57)
-CLOSE_OTHER_S = 15.0        # wait for the other game to end, then SIGKILL
+_SCREEN = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
+OWN_WORDS = "MESSAGE: "
+CLOSE_OTHER_S = 15.0
 CLOSE_KILL_S = 5.0
-AFTER_GAME_EXTRA_S = 10.0   # follow-up of a launcher game (E99): wait this much longer than its deadline
-SHUTDOWN_S = 12.0           # wait for all apps to end before session end
-EARLY_EXIT_S = 15.0         # ending with an error this soon after start counts as a crash
-# SIGILL, SIGABRT, SIGBUS, SIGFPE, SIGSEGV: as a signal (negative) or as 128 + number
+AFTER_GAME_EXTRA_S = 10.0
+SHUTDOWN_S = 12.0
+EARLY_EXIT_S = 15.0
 CRASH_CODES = frozenset({-4, -6, -7, -8, -11, 132, 134, 135, 136, 139})
 
 ADOPT_TITLE = "Transfer saves?"
-ADOPT_LEAD = "“%s” used to run through Lutris."         # before it; the hint itself is prefix.TEXT_ADOPT_HINT
+ADOPT_LEAD = "“%s” used to run through Lutris."
 ADOPT_SIZE = "The copy is about %s."
 ADOPT_SMALL = "The copy is smaller than 1 MB."
 ADOPT_COPYING = "Transferring saves…"
-# Own apps that accept on-screen keyboard text directly (oskdirect): entry -> name of the input
 OSK_DIRECT = {"app:browser": "browser", "app:claude": "terminal"}
-UI_OPEN_WAIT_MS = 300      # longest wait for the Home page to confirm the screen before it comes to the front anyway
-OSK_DIRECT_WAIT_MS = 15     # interval while earlier typed XTEST keys are still in flight
-HINT_SECONDS = 8.0          # for this long the overlay stays visible for an operating hint
+UI_OPEN_WAIT_MS = 300
+OSK_DIRECT_WAIT_MS = 15
+HINT_SECONDS = 8.0
 HINT_MOUSE = "mouse-mode"
 HINT_CARDS = "cards-mode"
-HINT_CARDS_SECONDS = 12.0   # mapping of the pointer mode: more rows than in mouse mode
-HINT_OPTI = "opti-mode"     # mapping in the OptiScaler menu (E118) …
-OPTI_HINT_TIMES = 3         # … so oft insgesamt
-CARDS_HINT_STARTS = 3       # so oft je Spiel
-OWN_PROFILES = ("keys", "game", "term", "cards")     # an app's own mapping (spec.mouse), not mouse mode
-# Own jump points (E99): this is what the keys are called in the notification "Jump point for R1 saved"
+HINT_CARDS_SECONDS = 12.0
+HINT_OPTI = "opti-mode"
+OPTI_HINT_TIMES = 3
+CARDS_HINT_STARTS = 3
+OWN_PROFILES = ("keys", "game", "term", "cards")
 SPOT_LABELS = {"up": "D-pad ↑", "down": "D-pad ↓", "left": "D-pad ←", "right": "D-pad →",
                "l1": "L1", "r1": "R1"}
-# OptiScaler menu (E118): key (OptiScaler default, ShortcutKey=auto), how long after the Control
-# Center it still applies and how long after the game resumes it arrives
 OPTISCALER_KEY = "Insert"
 OPTISCALER_WAIT_S = 10.0
 OPTISCALER_DELAY_MS = 250
-# E141: confirmation prompt when closing would abort something (close_guards, e.g. a download in the App Store)
 CLOSE_BUSY_TITLE = "Close “%s” anyway?"
 CLOSE_BUSY_OK = "Close anyway"
 
-# Identifiers in the app.error event (field code), as far as the shell assigns them itself. Those of the
-# launchers are in LaunchError.reason in couch/launch (needs-exe, missing-file, disk-missing,
-# umu-missing, proton-missing, wineserver, not-installed, already-running …).
-CODE_GENERIC = "launch-failed"      # launch failed, cause without its own identifier
-CODE_NO_WINDOW = "no-window"        # ended before a picture came
-CODE_TIMEOUT = "timeout"            # no picture within the wait time
-CODE_CRASHED = "crashed"            # was already running and ended with an error
+CODE_GENERIC = "launch-failed"
+CODE_NO_WINDOW = "no-window"
+CODE_TIMEOUT = "timeout"
+CODE_CRASHED = "crashed"
 PHASE_START, PHASE_RUN = "start", "run"
 
 
-# Keys that the pages may inject through input.inject (the buttons of a pad, no sticks)
 PAGE_KEYS = frozenset(("up", "down", "left", "right", "cross", "circle", "square", "triangle", "l1", "r1", "l2", "r2", "l3", "r3",
                        "options", "create", "touchpad", "ps", "ps-long"))
 
@@ -134,20 +120,20 @@ class GLibScheduler:
 
     def soon(self, fn: Callable[[], None]) -> None:
         from gi.repository import GLib
-        GLib.idle_add(lambda: fn() and False, priority=GLib.PRIORITY_DEFAULT)   # like main.on_main
+        GLib.idle_add(lambda: fn() and False, priority=GLib.PRIORITY_DEFAULT)
 
 
 @dataclass
 class View:
     """A view in the overlay window. The topmost determines mode and key target."""
-    name: str                               # "cc" | "osk" | "confirm" | "disconnected" | "quit-progress" | "saver"
+    name: str
     params: dict = field(default_factory=dict)
-    mode: str = ACTIVE                      # ACTIVE pauses the app, PASSIVE lets it run
-    takes_input: bool = True                # pad keys go to the overlay page
-    app_id: int | None = None               # belongs to this app and ends with it
+    mode: str = ACTIVE
+    takes_input: bool = True
+    app_id: int | None = None
     on_close: Callable[[Any], None] | None = None
     timer: Any = None
-    serial: int = 0                         # the page sends it back with overlay.close
+    serial: int = 0
 
 
 @dataclass
@@ -171,84 +157,73 @@ class Shell:
         self.sched = scheduler or GLibScheduler()
         self._background = getattr(app, "background", None) or system.background
 
-        self._front_id: int | None = None       # app that should be in front (None = Home)
-        self._return_to: dict[str, int] = {}    # entry (browser) -> app that is in front again after it ends (E94)
-        self._detached = False                  # it should be in front, but Gamescope shows the Home
+        self._front_id: int | None = None
+        self._return_to: dict[str, int] = {}
+        self._detached = False
         self._views: list[View] = []
-        self._hold_mode: str | None = None      # window stays briefly while the page closes
+        self._hold_mode: str | None = None
         self._hold_timer: Any = None
         self._toast_until = 0.0
         self._toast_shown = False
-        self._game_pids: dict[int, dict[int, int]] = {}   # game -> {process number: start time} of its own window's process and children
-        self._game_watch: dict[tuple, int] = {}           # (app, pid) -> the GLib source that wakes us when that process ends
-        self._scene_memo: Any = None                    # the scene while one _apply_once runs
+        self._game_pids: dict[int, dict[int, int]] = {}
+        self._game_watch: dict[tuple, int] = {}
+        self._scene_memo: Any = None
         self._toast_timer: Any = None
         self._launching: dict[int, _Launch] = {}
-        self._preparing: set[str] = set()       # entries whose launch job is being built right now
-        self._starting_dismissed: str | None = None   # the person left the launch screen of this entry: it is not shown again for it
-        self._ui_open_token: object | None = None     # ui.open waits for the Home page (ui.ready) before it comes to the front
+        self._preparing: set[str] = set()
+        self._starting_dismissed: str | None = None
+        self._ui_open_token: object | None = None
         self._ui_open_show: Any = None
-        self._web_pointer_on = False                  # the pad is the mouse over the small web window
+        self._web_pointer_on = False
         self._web_pointer_failed = False
-        self._home_muted = False                      # the Home page is silent while an app is in front
-        self._launch_clicked = 0.0                  # when the person last pressed Play (app.launch)
-        self._preparing_front: str | None = None    # the one the person started by hand (app.launch): its loading screen shows at once
-        self._cancel_wanted: set[str] = set()   # davon: Start abgebrochen, bevor er so weit war
-        self._tail_waits: dict[str, dict] = {}  # entry -> waiting for the follow-up of a launcher game (E99)
-        self._adopt_questions: dict[str, str] = {}      # entry -> identifier of the confirmation prompt (E24)
-        self._adopting: dict[str, Any] = {}     # entry -> abort marker of the running prefix copy
-        self._adopt_percent: dict[str, int] = {}        # entry -> state of the copy in percent
-        # Set by the wiring: fn(entry, cancel) copies the prefix (blocking, in a
-        # thread). Without it a launch that needs an adoption fails with its hint.
-        # It reports progress via adopt_progress() (from the main loop).
+        self._home_muted = False
+        self._launch_clicked = 0.0
+        self._preparing_front: str | None = None
+        self._cancel_wanted: set[str] = set()
+        self._tail_waits: dict[str, dict] = {}
+        self._adopt_questions: dict[str, str] = {}
+        self._adopting: dict[str, Any] = {}
+        self._adopt_percent: dict[str, int] = {}
         self.adopt_prefix: Callable[[Any, Any], Any] | None = None
-        self._closing: set[int] = set()         # Apps, deren Ende wir selbst verlangt haben
-        self._syncing: set[int] = set()         # games that ended by themselves while Aurelia still syncs their cloud saves
-        self._shown: set[int] = set()           # apps that already had a picture (counts as played)
-        self._mouse: dict[int, bool] = {}       # Maus-Modus je App, falls umgeschaltet
-        # Mouse of the launcher that became visible (E94) -> state before (None = never switched); with
-        # the first game window this state applies again, unless the user has switched themselves meanwhile
+        self._closing: set[int] = set()
+        self._syncing: set[int] = set()
+        self._shown: set[int] = set()
+        self._mouse: dict[int, bool] = {}
         self._reveal_mouse: dict[int, bool | None] = {}
-        self._mouse_hinted = False              # hint about the mapping already shown (or seen earlier)
-        self._cards_hinted: set[int] = set()    # pointer mode: hint already shown for this launch
-        self._key: tuple | None = None          # situation for which a neutral pad was last waited for
+        self._mouse_hinted = False
+        self._cards_hinted: set[int] = set()
+        self._key: tuple | None = None
         self._settled = False
         self._settle_timer: Any = None
         self._settle_started = 0.0
         self._neutral_since: float | None = None
-        self._waiters: list[dict] = []          # "when these apps are gone, then …"
+        self._waiters: list[dict] = []
         self._had_pads = False
-        self._known_pads: dict[Any, str] = {}   # id -> name, for "connected"/"disconnected"
-        self._pads_settle_until = 0.0           # until then a pad reports without "connected" (start)
-        self._low_battery: set = set()          # pads for which a warning was already given
+        self._known_pads: dict[Any, str] = {}
+        self._pads_settle_until = 0.0
+        self._low_battery: set = set()
         self._applying = False
         self._dirty = False
         self._last_running: list | None = None
         self._ids = itertools.count(1)
         self._serials = itertools.count(1)
-        self._web: dict | None = None            # small web window over the game (web_open): {fut, view, steam}
+        self._web: dict | None = None
         self._osk: View | None = None
-        self._osk_direct: list = []             # (Eingang, Text), wartet hinter XTEST-Tasten
+        self._osk_direct: list = []
         self._osk_direct_timer: Any = None
-        self.osk_send = oskdirect.send          # Tests: Attrappe
+        self.osk_send = oskdirect.send
         self.ending = False
-        self.capture: Callable[[str], Any] | None = None     # Bildschirmfoto (wiring_settings.start_capture)
-        self._resume_until = 0.0                    # until when a pad that drops out belongs to waking up
-        # Switch "Pause in background" per game (lib.setOption freeze), for running apps:
-        self._freeze_opts: dict[int, bool] = {}     # last seen value per app
-        self._freeze_wait: dict[int, tuple] = {}    # switched on: only from the next change
-        self._key_after: tuple | None = None        # (app, key, until when): key as soon as the app continues (E118)
-        self._run_after: tuple | None = None        # E139: (app, function, until when), like _key_after (when_running)
-        # E139: entry_id -> fn(app): lets a running app without a window show its window before it comes to the front
-        # (Discord in the background, wiring_discord)
+        self.capture: Callable[[str], Any] | None = None
+        self._resume_until = 0.0
+        self._freeze_opts: dict[int, bool] = {}
+        self._freeze_wait: dict[int, tuple] = {}
+        self._key_after: tuple | None = None
+        self._run_after: tuple | None = None
         self.reveal: dict[str, Callable[[Any], None]] = {}
-        # E141: entry_id -> fn(app) -> sentence or None: what an explicit closing of this app would abort (App Store
-        # with a running download, wiring_apps). With a sentence, app.close and PS + Options first ask
         self.close_guards: dict[str, Callable[[Any], str | None]] = {}
-        self._close_asked: set[int] = set()         # apps for which the prompt from PS + Options is currently open
-        self._opti: set[int] = set()                # apps whose OptiScaler menu we opened: the pad operates it
+        self._close_asked: set[int] = set()
+        self._opti: set[int] = set()
 
-    # ================================================================ Start
     def start(self) -> None:
         """Register callbacks, overlay hidden, Home in front. Adopted apps (restart of the Home
         during operation, finding 23) stay in the background and are paused again."""
@@ -259,18 +234,12 @@ class Shell:
         self.input.on_ps = self.on_ps
         self.input.on_pads_changed = self.on_pads_changed
         self.input.on_spot = self.on_spot
-        # The switch "Pause games in the background" takes effect immediately, also on a game that
-        # is currently paused in the background
         self.config.on_change("games.freeze", lambda key, value: self._apply())
-        # … and likewise the per-game switch (game settings), also for a running game
         on_change = getattr(self.library, "on_change", None)
         if on_change is not None:
             on_change(lambda: self.sched.soon(self._freeze_options_changed))
-            # … and own jump points that someone has reset in the game settings (E99)
             on_change(lambda: self.sched.soon(self._spots_changed))
         pads = self._pads()
-        # The input finds a pad that was already on, often only shortly after start: the first report after that is
-        # not a "Controller connected" (2026-10-27 on every restart of the Home, e.g. after the update to 0.4.0)
         self._pads_settle_until = 0.0 if pads else self.sched.now() + self.PADS_SETTLE_S
         self._had_pads = bool(pads)
         self._known_pads = {p.get("id"): str(p.get("name", "")) for p in pads}
@@ -281,7 +250,6 @@ class Shell:
         self._apply()
         self._emit_running(force=True)
 
-    # ================================================================ kleine Helfer
     def _pads(self) -> list:
         try:
             return list(self.input.pads())
@@ -305,7 +273,7 @@ class Shell:
             gfx = self.gs.get("GAMESCOPE_FOCUSED_APP_GFX")
             shown = gfx[0] if gfx else self.gs.focused_app()
         except Exception:                   # noqa: BLE001
-            return True                     # cannot tell: do not hold the launch screen
+            return True
         return shown == app.app_id
 
     def _front_facts(self) -> "lifecycle.AppFacts | None":
@@ -321,7 +289,6 @@ class Shell:
         return None
 
     def _scene(self) -> "lifecycle.Scene":
-        # within one _apply_once the facts are read from Gamescope once (several readers ask for the scene)
         if self._scene_memo is not None:
             return self._scene_memo
         return lifecycle.scene_of(self._front_facts(), self._starting_dismissed)
@@ -347,9 +314,6 @@ class Shell:
         return self._title(app.entry_id, getattr(app.spec, "title", ""))
 
     def _may_freeze(self, app: Any) -> bool:
-        # Request 2026-11-20: games are never paused any more. Online games lose the connection (Control Center or
-        # something else in front = server kicks the player). The switch has been removed from the settings; a running,
-        # still paused game is released again via the branch below (procs.thaw).
         return False
 
     def _has_window(self, app: Any) -> bool:
@@ -422,7 +386,7 @@ class Shell:
             changed = True
             if now:
                 if getattr(app.spec, "kind", "") in FREEZABLE_KINDS:
-                    app.spec.freeze = True      # started with "never pause": allowed from now on
+                    app.spec.freeze = True
                     self._freeze_wait[app.app_id] = self._switch_sig()
             else:
                 self._freeze_wait.pop(app.app_id, None)
@@ -509,9 +473,7 @@ class Shell:
         return [{"entryId": a.entry_id, "appId": a.app_id, "title": self._app_title(a),
                  "kind": a.spec.kind, "frozen": bool(a.frozen), "started": a.started,
                  "launching": a.app_id in self._launching,
-                 # is being ended right now: do not offer "Resume" any more
                  "closing": a.app_id in self._closing,
-                 # the game is gone and Aurelia is still uploading its cloud saves: the page says so instead of "Closing"
                  "syncing": a.app_id in self._syncing,
                  "optiscaler": self._optiscaler(a)}
                 for a in self.procs.running()]
@@ -527,7 +489,7 @@ class Shell:
                         percent: int | None = None) -> None:
         payload: dict = {"id": entry_id, "phase": phase, "text": text, "title": self._title(entry_id)}
         if percent is not None:
-            payload["percent"] = int(percent)       # only for "prepare" with measurable progress
+            payload["percent"] = int(percent)
         self.rpc.emit("app.launching", payload)
 
     def _emit_error(self, app: Any, title: str, message: str, code: str = CODE_GENERIC,
@@ -553,10 +515,9 @@ class Shell:
                                     "message": message, "log": "", "code": code,
                                     "phase": PHASE_START})
 
-    # ================================================================ Compute and apply
     def _apply(self) -> None:
         """Brings overlay, pausing, route and sys.state in line with the internal state."""
-        if self._applying:              # callbacks of the services land here again
+        if self._applying:
             self._dirty = True
             return
         self._applying = True
@@ -587,16 +548,14 @@ class Shell:
             mode = HIDDEN
         if self.focus.overlay_mode != mode:
             self.focus.overlay(mode)
-        # The notification window stays on screen above the overlay (the focus manager keeps it a hair less opaque than the overlay,
-        # so Gamescope draws it as a notification next to the overlay)
         toast_on = self.sched.now() < self._toast_until
         if toast_on != self._toast_shown:
             self._toast_shown = toast_on
-            self.focus.toast_visible(toast_on)          # notifications and hints are a layer of their own, not part of the overlay
+            self.focus.toast_visible(toast_on)
 
         set_pending = getattr(self.focus, "set_pending", None)
         if set_pending is not None:
-            set_pending(tuple(self._launching))      # windows of starting apps stay focusable behind the front one
+            set_pending(tuple(self._launching))
         intended = self._front_app()
         front = self._effective_front()
         blocked = mode == ACTIVE
@@ -606,7 +565,7 @@ class Shell:
             sig = self._switch_sig()
             for app_id, at in list(self._freeze_wait.items()):
                 if at != sig:
-                    del self._freeze_wait[app_id]   # switched: the per-game switch applies now
+                    del self._freeze_wait[app_id]
         for app in list(self.procs.running()):
             if app.app_id not in self._freeze_opts:
                 opt = self._entry_freeze(app)
@@ -614,17 +573,17 @@ class Shell:
                     self._freeze_opts[app.app_id] = opt
             if (app.app_id in self._launching or app.app_id in self._closing
                     or app.entry_id in self._preparing):
-                continue                # still loading or is about to end
+                continue
             if not self._may_freeze(app):
                 if app.frozen:
-                    self.procs.thaw(app)    # must not be (or no longer be) paused: switch off
+                    self.procs.thaw(app)
                 continue
             if app.frozen:
                 continue
             if getattr(app.spec, "freeze_needs_window", False) and not self._has_window(app):
-                continue                # Steam without a game window (E57): is ending right now, do not hold on
+                continue
             if self._game_seen(app) is False:
-                continue                # launcher uncovered, game not there yet: login, patch continue (E99)
+                continue
             is_intended = intended is not None and app.app_id == intended.app_id
             is_front = front is not None and app.app_id == front.app_id
             if not is_intended or (blocked and is_front):
@@ -648,9 +607,6 @@ class Shell:
         mouse_ready = front is not None and self._settled and not blocked and self._mouse_on(front)
         route = lifecycle.route_of(scene, overlay_takes_input=takes_input, web_pointer=web_pointer, mouse_ready=mouse_ready)
         profile = self._pad_profile(front) if route == "mouse" and not web_pointer else "mouse"
-        # If the Home or the Control Center lies over a running app, only couch reads the pad
-        # (Kodi, YouTube, browser would otherwise read along and react to operating the overlay); likewise in the
-        # OptiScaler menu (E118), as far as the game does not read the pad via hidraw
         exclusive = lifecycle.exclusive_of(route, any_running=any(True for _ in self.procs.running()), profile=profile,
                                            web_pointer=web_pointer)
         set_exclusive = getattr(self.input, "set_exclusive", None)
@@ -659,7 +615,7 @@ class Shell:
         look = self._pad_look(front) if profile == "game" else 1.0
         layout = self._pad_layout(front) if profile == "cards" else ""
         spots = self._pad_spots(front) if route == "mouse" and profile == "cards" else {}
-        keys = self._pad_keys(front) if profile == "game" else {}      # E109; mouse mode has none
+        keys = self._pad_keys(front) if profile == "game" else {}
         if web_pointer != self._web_pointer_on or self.input.route != route or (route == "mouse" and (getattr(self.input, "mouse_profile", profile) != profile
                                                                or getattr(self.input, "mouse_look", look) != look
                                                                or getattr(self.input, "mouse_layout", layout) != layout
@@ -671,13 +627,13 @@ class Shell:
             if web_pointer:
                 _log.info("Small web window: pad as mouse on %s (sink %s, front %s)", display, type(sink).__name__,
                           front.entry_id if front is not None else None)
-            if web_pointer and sink is None:        # no pointer possible here: the pad drives the page as before
+            if web_pointer and sink is None:
                 self._web_pointer_failed = True
                 self.input.set_route("overlay")
                 self._web_pointer_on = False
             elif web_pointer and hasattr(sink, "warp"):
                 try:
-                    sink.warp(0.5, 0.5)             # the arrow starts in the middle of the page
+                    sink.warp(0.5, 0.5)
                 except Exception:                   # noqa: BLE001
                     _log.exception("Pointer to the middle of the small web window")
             if route == "mouse" and profile == "mouse" and not web_pointer and front is not None and front.spec.mouse is True:
@@ -686,15 +642,13 @@ class Shell:
                 self._cards_hint(front, layout, spots)
             elif route == "mouse" and profile == "opti":
                 self._opti_hint(front)
-        # Own jump points (E99) separately: they change in the game (saved, reset), and that
-        # must not rebuild the mouse (a held click would drop)
         set_spots = getattr(self.input, "set_spots", None)
         if set_spots is not None and route == "mouse" and getattr(self.input, "mouse_spots", spots) != spots:
             set_spots(spots)
 
         if not scene.splash_text and self._starting_dismissed is not None and self._preparing_front not in self._preparing \
                 and not any(l.entry_id == self._starting_dismissed for l in self._launching.values()):
-            self._starting_dismissed = None             # that launch is over: a new one for the same entry shows again
+            self._starting_dismissed = None
         view = (scene.phase, scene.base, scene.splash_entry, scene.splash_text, front.entry_id if front is not None else None, self._detached)
         if view != getattr(self, "_traced_view", None):
             self._traced_view = view
@@ -702,21 +656,15 @@ class Shell:
                       self._front_id, [self._launching[a].entry_id for a in self._launching], sorted(self._preparing), [v.name for v in self._views])
         self.state.update(
             foreground=front.entry_id if front is not None else None,
-            # What the Home window shows: the launch screen while a game is starting, running or without a window (the
-            # screen under the game), otherwise the Home. text: title, progress and cancel hint (preparing, starting).
             base={"kind": scene.base, "entry": scene.splash_entry, "text": scene.splash_text, "under": scene.splash_under},
             starting=self._starting_entry(),
             overlay=mode,
-            # The mouse mode wanted for the app in front, not the currently applying route: under the
-            # Control Center the route is "overlay", and its switch must know the state
             mouseMode=bool(front is not None and self._real_mouse(front)),
             visible=front is None or mode != HIDDEN or self._toast_shown,
-            # Saver open (E99): it is passive like a notification, but covers the Home completely;
-            # the Home page then counts as invisible and rests (core/store.js)
             saver=self.saver_open(),
         )
         self._emit_running()
-        home_muted = front is not None              # an app in front covers the Home: the Home page makes no sound
+        home_muted = front is not None
         if home_muted != self._home_muted:
             self._home_muted = home_muted
             ui = getattr(self.app, "ui", None)
@@ -725,12 +673,11 @@ class Shell:
 
     def _freeze(self, app: Any) -> None:
         try:
-            self.input.rumble("stop")   # otherwise the pad keeps rumbling while the game stands still
+            self.input.rumble("stop")
         except Exception:
             _log.exception("rumble stop")
         self.procs.freeze(app)
 
-    # ---------------------------------------------------------------- neutral + 150 ms
     def _begin_settle(self) -> None:
         now = self.sched.now()
         self._settle_started = now
@@ -741,7 +688,6 @@ class Shell:
         return float(self.config.get("shell.resume_delay_ms", 150)) / 1000.0
 
     def _settle_wait(self, now: float) -> None:
-        # check on a timer; the last check falls exactly at the end of the wait time
         wait = float(SETTLE_POLL_MS)
         if self._neutral_since is not None:
             left = (self._neutral_since + self._settle_delay() - now) * 1000.0
@@ -775,13 +721,12 @@ class Shell:
         self._apply()
         self._key_when_running()
 
-    # ================================================================ Views in the overlay
     def open_view(self, name: str, params: dict | None = None, mode: str = ACTIVE,
                   takes_input: bool = True, app_id: int | None = None,
                   on_close: Callable[[Any], None] | None = None) -> View:
         top = self._top()
         if top is not None and top.name == name and name != "confirm":
-            top.params = dict(params or {})         # the same view: only new details
+            top.params = dict(params or {})
             view = top
         else:
             view = View(name, dict(params or {}), mode, takes_input, app_id, on_close,
@@ -793,7 +738,7 @@ class Shell:
         return view
 
     def _emit_open(self, view: View) -> None:
-        if self._web is not None:                   # the small web window only appears under its own view, never under another
+        if self._web is not None:
             ui = getattr(self.app, "ui", None)
             if ui is not None:
                 ui.web_show(self._web.get("view") in (None, view))
@@ -868,7 +813,7 @@ class Shell:
         view must not close a same-named view that has meanwhile been newly opened."""
         _log.info("OVTRACE page_closed %s serial=%s views=%s hold=%s", name, serial, [v.name for v in self._views], self._hold_mode)
         if not self._views and self._hold_mode is not None:
-            self._end_hold()            # answer to our overlay.close: hide window now
+            self._end_hold()
             self._apply()
             return
         top = self._top()
@@ -878,7 +823,6 @@ class Shell:
             return
         self.close_view(top, None, hold=False)
 
-    # ---------------------------------------------------------------- Confirmation prompts
     def confirm(self, title: str, text: str = "", buttons: list[dict] | None = None,
                 default: Any = "no", timeout: float = 0, app_id: int | None = None,
                 extra: dict | None = None) -> Future:
@@ -907,12 +851,11 @@ class Shell:
                 self.close_view(view, value, hold=False)
                 return
 
-    # ---------------------------------------------------------------- Mitteilungen
     def on_toast(self, item: dict | None = None) -> None:
         """Notification: show the notification layer as long as it is up (no input, app keeps running). The duration is
         the same that goes to the page with the toast event (Notifications.seconds, limited to 2 to 30 s):
         with a hand-set value outside that, the overlay would otherwise disappear before the fade-in."""
-        self._show_passive(self._toast_seconds() + 0.8)   # plus exit animation
+        self._show_passive(self._toast_seconds() + 0.8)
 
     def _toast_seconds(self) -> float:
         same = getattr(getattr(self.app, "notify", None), "seconds", None)
@@ -931,7 +874,7 @@ class Shell:
         """Keep the notification layer visible for seconds (its own window: no input, the overlay is not involved)."""
         until = self.sched.now() + seconds
         if until <= self._toast_until:
-            self._apply()                   # a longer fade-in is already running
+            self._apply()
             return
         self._toast_until = until
         self.sched.cancel(self._toast_timer)
@@ -994,7 +937,6 @@ class Shell:
         except Exception:
             _log.exception("OptiScaler menu hint")
 
-    # ================================================================ Eingabe
     def on_spot(self, name: str, spot: dict) -> None:
         """Pointer mode (E99): Create held + jump key has saved the pointer position. Store it per game as
         option pad_spots (applies immediately and at every launch) and confirm briefly."""
@@ -1013,7 +955,6 @@ class Shell:
         notify = getattr(self.app, "notify", None)
         if notify is not None:
             try:
-                # important: answer to the player's own gesture, even if notifications in the game are off
                 notify.push("Jump point for %s saved" % SPOT_LABELS.get(name, name), self._app_title(front),
                             icon="gamepad", important=True)
             except Exception:
@@ -1033,7 +974,6 @@ class Shell:
         except Exception:
             _log.exception("Returning jump points")
 
-    # ---------------------------------------------------------------- Small web window (overlay of pages and purchases)
     def web_open(self, url: str) -> Future:
         """Shows the page in a small window over the game, like the Steam overlay (ui.web_open). The pad drives it: arrows move the
         focus, Cross activates (text field: keyboard), L/R scroll, Circle closes. The Future ends when it closes, with
@@ -1050,7 +990,6 @@ class Shell:
         self._web_pointer_failed = False
         front = self._effective_front()
         width, height = ui.web_size()
-        # The view (darkened background, ring around it, caption) opens right away; the small window itself follows shortly after, with the account's cookies
         state["view"] = self.open_view("web", {"url": url, "w": width, "h": height}, mode=ACTIVE, takes_input=True,
                                        app_id=front.app_id if front is not None else None,
                                        on_close=lambda result: self._web_closed(state))
@@ -1061,7 +1000,7 @@ class Shell:
             cookies = steamweb.cached()
             if cookies:
                 self._web_start(state, url, cookies)
-            else:                                   # primeira vez (ou token vencido): o Aurelia entrega em ~2 s
+            else:
                 work = self._background(steamweb.fetch)
                 work.add_done_callback(lambda f: self.sched.soon(lambda: self._web_start(state, url, f.result() if not f.exception() else ())))
         return fut
@@ -1087,7 +1026,7 @@ class Shell:
             st["steam"] = uri
         view = st.get("view")
         if view is not None and view in self._views:
-            self.close_view(view)                   # on_close → _web_closed
+            self.close_view(view)
         else:
             self._web_closed(st)
 
@@ -1125,7 +1064,7 @@ class Shell:
         if not isinstance(info, dict) or info.get("kind") != "edit" or self._web is None:
             return
         ui = self.app.ui
-        ui.web_show(False)                          # the keyboard covers the area of the small window
+        ui.web_show(False)
         fut = self.osk_open("field", str(info.get("value") or ""), str(info.get("label") or "")[:80], bool(info.get("secret")))
 
         def finished(f: Future) -> None:
@@ -1145,23 +1084,20 @@ class Shell:
 
 
     def on_button(self, button: str, repeat: bool = False) -> None:
-        if self._web_on_top():                      # the small web window drives the pad on its own
+        if self._web_on_top():
             self._web_button(button, repeat)
             return
         route = self.input.route
         if self._osk is not None and not repeat and button in ("l1", "r1", "l2", "r2", "l3", "r3", "square", "triangle", "options"):
-            _log.info("Keyboard: pad %s (route %s)", button, route)      # permanent: pad keys of the keyboard
+            _log.info("Keyboard: pad %s (route %s)", button, route)
         if route in ("home", "overlay"):
             self.rpc.emit("pad", {"button": button, "repeat": bool(repeat)}, target=route)
         elif route == "mouse" and button == "triangle" and not repeat:
-            # In mouse mode the input service only passes through Triangle: on-screen keyboard
-            # for the app in front (browser, desktop; blueprint E14)
             try:
                 self.osk_open("app")
             except RpcError as e:
                 _log.info("On-screen keyboard: %s", e.message)
         elif route == "mouse" and button == "options" and not repeat:
-            # OptiScaler menu (E118): Options pressed Insert and closed the menu
             front = self._effective_front()
             if front is not None and front.app_id in self._opti:
                 self._opti.discard(front.app_id)
@@ -1169,10 +1105,8 @@ class Shell:
 
     def on_ps(self, kind: str, progress: float = 0.0) -> None:
         if standalone.installer_mode():
-            return          # the system is being installed: no Control Center, no power menu, no screenshots; the installer has its own screens
+            return
         if kind in ("short", "long") and self.ending:
-            # The panel "The console is shutting down …" blocks input: PS would otherwise close the
-            # Control Center together with the panel or lead the Home underneath back (it became operable)
             _log.info("PS %s skipped: the console is shutting down", kind)
             return
         if kind == "short":
@@ -1183,14 +1117,13 @@ class Shell:
             self._ps_long()
         elif kind == "options":
             self._ps_options(float(progress))
-        elif kind == "options-done":            # the input service reports the end of the 3 s separately
+        elif kind == "options-done":
             self._ps_options(1.0)
         elif kind == "options-cancel":
             self._ps_options_cancel()
         elif kind == "keyboard":
             self._ps_keyboard()
         elif kind in ("create", "create-solo"):
-            # Bildschirmfoto (capture.py): PS + Create bzw. Create allein, in jeder Route
             if self.capture is not None:
                 self.capture(kind)
 
@@ -1215,12 +1148,10 @@ class Shell:
     def _ps_short(self) -> None:
         top = self._top()
         if top is not None and top.name == "screens":
-            # A screen that the Control Center opened (Settings …): opening it dropped the Control Center, so closing the screen would leave
-            # nothing. PS over it brings the Control Center back (it replaces the screen).
             self.open_control_center()
             return
         if top is not None and top.takes_input:
-            self.close_view(top)                    # PS closes whatever is open (prompt = default)
+            self.close_view(top)
             return
         self.open_control_center()
 
@@ -1231,14 +1162,13 @@ class Shell:
         if section:
             params["section"] = section
         if chat_with:
-            params["panel"] = "friends"             # the Friends panel, straight into this friend's conversation ({id, name})
+            params["panel"] = "friends"
             params["chatWith"] = chat_with
         if by_power_key:
             params["byPowerKey"] = True
         self.open_view("cc", params, mode=ACTIVE, takes_input=True,
                        app_id=front.app_id if front is not None else None)
 
-    # ------------------------------------------------------------ Bildschirmschoner (idle.py)
     def open_saver(self) -> bool:
         """Passive over Home or game (the game keeps running, E82), but takes the pad: the first
         press closes it. evdev/joydev readers do not get it (grab), hidraw readers like Proton
@@ -1247,8 +1177,6 @@ class Shell:
         if self.ending or (top is not None and top.name not in ("cc", "saver")):
             return False
         front = self._effective_front()
-        # Over the Control Center it stays active: otherwise the saver would thaw the game that
-        # stands under the Control Center, and it would keep running unattended (E99)
         mode = ACTIVE if top is not None and top.mode == ACTIVE else PASSIVE
         self.open_view("saver", {}, mode=mode, takes_input=True,
                        app_id=front.app_id if front is not None else None)
@@ -1277,7 +1205,7 @@ class Shell:
         if self._front_app() is not None:
             self.go_home()
         else:
-            self._drop_views()                      # Home is already in front: only close menus
+            self._drop_views()
             self._apply()
 
     def _ps_options(self, progress: float) -> None:
@@ -1336,9 +1264,8 @@ class Shell:
                             and v.app_id not in self._closing])
         self._apply()
 
-    # ------------------------------------------------------------ after waking up
     RESUME_WINDOW_MS = 30_000
-    PADS_SETTLE_S = 5.0                 # pads that show up this soon after start were already connected
+    PADS_SETTLE_S = 5.0
     RESUME_HINT_MS = 90_000
 
     def after_resume(self) -> None:
@@ -1370,14 +1297,12 @@ class Shell:
         front = self._effective_front()
         shown = next((v for v in self._views if v.name == "disconnected"), None)
         if shown is not None and shown.params.get("resume") and pads:
-            # connected again after waking: hint gone, the notification "Controller connected" suffices
             self._remove_views([shown], None, False)
             self._apply()
             shown = None
         elif not pads and self.sched.now() < self._resume_until and shown is None:
-            self.sched.later(1500, self._resume_check)       # only dropped out after waking
+            self.sched.later(1500, self._resume_check)
         if not pads and self._had_pads and front is not None and front.spec.kind in GAME_KINDS:
-            # last pad gone, game in front (finding 24): pause and show hint
             if shown is None and (self._top() is None or not self._top().takes_input):
                 self._drop_views(hold=False)
                 self.open_view("disconnected", {"entryId": front.entry_id, "connected": False},
@@ -1396,7 +1321,7 @@ class Shell:
         now = {p.get("id"): p for p in pads}
         before = self._known_pads
         settling = self.sched.now() < self._pads_settle_until
-        self._pads_settle_until = 0.0           # only the first report after start
+        self._pads_settle_until = 0.0
         self._known_pads = {pid: str(p.get("name", "")) for pid, p in now.items()}
         if notify is None:
             return
@@ -1416,16 +1341,13 @@ class Shell:
                 self._low_battery.discard(pid)
         for pid, name in before.items():
             if pid not in now:
-                # _low_battery stays: a pad that is switched off and on again with an empty battery does not report
-                # itself anew every time (2026-10-27 three times in one evening); only charging or 25 % resets it
                 if not quiet:
                     notify.push("Controller disconnected", name, icon="gamepad")
 
-    # ================================================================ Vordergrund
     def go_home(self) -> None:
         """Back to the Home; the app stays (paused) in the background."""
         if self._starting_entry() is not None:
-            self._starting_dismissed = self._starting_entry()       # the launch goes on behind the Home
+            self._starting_dismissed = self._starting_entry()
         self._front_id = None
         self._set_detached(False)
         self._drop_views()
@@ -1438,19 +1360,14 @@ class Shell:
         starting = self._starting_entry()
         if (starting is not None and app.entry_id != starting and not explicit
                 and time.monotonic() - self._launch_clicked < LAUNCH_SETTLE_S):
-            return                          # a press that was meant for the launch (it lands on another card meanwhile) must not pull the loading screen away
+            return
         if app.app_id in self._launching:
-            # Still loading: its loading screen is its screen. Switching to it shows that screen again (the page follows
-            # state.starting); the window comes to the front by itself when it appears
             self._bring_front(app)
             return
         if app.app_id in self._closing:
-            # Otherwise the game would run on for a few more seconds and then be killed hard
             raise RpcError("“%s” is closing." % self._app_title(app), "Closing")
         reveal = self.reveal.get(app.entry_id)
         if reveal is not None and not self._has_window(app):
-            # E139: in the background without a window (Discord with --start-minimized): have it show first. The app is in front
-            # right away anyway; when its window comes, Gamescope shows it by itself (otherwise after DETACH_MS the Home again)
             try:
                 reveal(app)
             except Exception:
@@ -1459,13 +1376,13 @@ class Shell:
 
     def _bring_front(self, app: Any) -> None:
         if self._starting_dismissed == app.entry_id:
-            self._starting_dismissed = None         # the person came back to it: its launch screen shows again
+            self._starting_dismissed = None
         self._front_id = app.app_id
         self._set_detached(False)
         self._shown.add(app.app_id)
         self._drop_views(lambda v: v.name == "confirm")
         self.focus.set_foreground(app.app_id)
-        self._key = None                    # wait for a neutral pad again even for the same app
+        self._key = None
         self._apply()
 
     def _set_detached(self, value: bool) -> None:
@@ -1477,7 +1394,7 @@ class Shell:
         a new window of the app comes, it is in front again by itself."""
         app = self._front_app()
         if app is not None and app.app_id in self._launching:
-            return                          # starting: the Home shows its loading screen, nothing is "detached"
+            return
         if app is None:
             if self._detached:
                 self._set_detached(False)
@@ -1492,31 +1409,20 @@ class Shell:
             if self._detached:
                 pass
             elif app.app_id in self._closing:
-                # We asked for its end and its window is gone: no new one will come
-                # that would be worth waiting for. The Home is operable immediately, even if the
-                # process is still cleaning up. (What is still pressed at the switch only applies in the Home
-                # after release: slip-through protection of the input service.)
                 _log.info("%s is being ended and has no window any more; Home is operable", app.entry_id)
                 self._set_detached(True)
                 self._apply()
             elif not self._has_window(app) and getattr(app.spec, "kind", "") not in GAME_KINDS:
-                # An app that is not a game lost its window: the Home is shown and operable at once. With a window that is only not
-                # shown yet (the switch to it is under way) nothing is lost. A game keeps the art under it whatever its windows do (a
-                # launcher closing before the game's window, a login, a patch): it leaves with the Control Center, or when it ends.
                 _log.info("%s has no window any more; Home is operable", app.entry_id)
                 self._set_detached(True)
                 self._apply()
         elif focused and self.focus.overlay_mode != ACTIVE:
-            # A window of the app is in front again. Under an active overlay FOCUSED_APP is
-            # 0 (STEAM_INPUT_FOCUS=1, docs/research/01): that means nothing, otherwise the Control
-            # Center would bind a detached app again, and after closing the Home would be deaf for 1.5 s (E99)
             was = self._detached
             self._set_detached(False)
             if was:
                 self._key = None
                 self._apply()
 
-    # ================================================================ Services report in
     def _on_focus(self) -> None:
         self._check_reality()
         self._apply()
@@ -1532,7 +1438,6 @@ class Shell:
             self._check_reality()
             self._track_game()
 
-    # ---------------------------------------------------------------- is the game's own process alive?
     def _track_game(self) -> None:
         """A game is told from its launcher by its own window: the process of that window (and what it started) is the game. While the
         game has a window its processes are remembered; when it has none, those processes tell whether it only handed over to another
@@ -1578,11 +1483,9 @@ class Shell:
         if any(tree.alive(p, start) for p, start in known.items()):
             return
         if self.focus.game_window_pids(app_id):
-            return                              # another window of the game itself came meanwhile: it lives on under it
+            return
         others = self._other_game_processes(app)
         if others:
-            # Something that is neither the launcher nor a helper is still running (the next window's process on its way, the game's
-            # own process under a different number): the game is not over. Woken when each of them ends.
             for pid, start in others.items():
                 if pid not in known:
                     known[pid] = start
@@ -1591,7 +1494,6 @@ class Shell:
         _log.info("%s: the process of its window and everything else of the game are gone (a launcher may live on): the game quit", app.entry_id)
         self.game_ended(app.entry_id)
 
-    # Never counted as "the game is still running": the console's own helpers, Aurelia, Wine's server and helpers
     _NOT_THE_GAME = frozenset({"aurelia", "reaper", "wineserver", "wine", "wine64", "wine64-preloader", "wine-preloader"})
 
     def _other_game_processes(self, app: Any) -> dict[int, int]:
@@ -1639,7 +1541,7 @@ class Shell:
         if (program in self._NOT_THE_GAME or program in WINE_HELPERS or program in SETUP_HELPERS or program in launcher
                 or program.startswith("couch-")):
             return True
-        return any(a.rsplit("/", 1)[-1].startswith("couch-") for a in argv[:3])      # a script run by the console's helpers
+        return any(a.rsplit("/", 1)[-1].startswith("couch-") for a in argv[:3])
 
     def _forget_game(self, app_id: int) -> None:
         self._game_pids.pop(app_id, None)
@@ -1661,21 +1563,21 @@ class Shell:
     def _on_visible(self, app: Any) -> None:
         waits = getattr(self.focus, "waits_for_game", None)
         if app.app_id in self._launching and waits is not None and waits(app.app_id):
-            return                          # only a window of the launcher (hidden): the loading screen stays
+            return
         _log.info("visible: %s counts as arrived (launching=%s)", app.entry_id, app.app_id in self._launching)
         self.sched.soon(self._track_game)
         launch = self._launching.pop(app.app_id, None)
         if launch is None:
-            return                          # further window of a running app: switch nothing
+            return
         self.sched.cancel(launch.timer)
         if app.app_id in self._closing:
             self._emit_launching(launch.entry_id, "cancelled")
-            return                          # was cancelled during loading
+            return
         self._emit_launching(launch.entry_id, "done")
         if self._front_id == app.app_id:
-            self._bring_front(app)          # its screen was the one showing: now the window
+            self._bring_front(app)
         else:
-            self._apply()                   # the user went elsewhere meanwhile: the game runs on in the background
+            self._apply()
 
     def _on_exited(self, app: Any) -> None:
         launch = self._launching.pop(app.app_id, None)
@@ -1683,10 +1585,6 @@ class Shell:
         self._freeze_wait.pop(app.app_id, None)
         self._syncing.discard(app.app_id)
         self._forget_game(app.app_id)
-        # An end that we asked for ourselves is never an error, no matter with which
-        # return value and after what runtime the reaper ends (seen: 241 after SIGTERM
-        # to umu-run, 143, 137). app.closing is set by the AppManager in close() and kill(): so
-        # a closing that was requested directly there, bypassing the shell, counts too.
         requested = app.app_id in self._closing or bool(getattr(app, "closing", False))
         self._closing.discard(app.app_id)
         title = self._app_title(app)
@@ -1699,9 +1597,6 @@ class Shell:
                 self._emit_error(app, title, self._own_words(app) or "“%s” closed before showing a picture." % title,
                                  CODE_NO_WINDOW, PHASE_START)
         elif not requested and getattr(app, "exit_code", None) not in (0, None):
-            # The loading screen already ended (uncovered launcher, Steam's window), the launch helper gave up
-            # afterwards: its sentence concerns the launch (couch-launcher-game after 15 minutes without a game,
-            # E99). Without a sentence, as before, only a crash counts as an error
             words = self._own_words(app)
             if words:
                 self._emit_error(app, title, words, CODE_GENERIC, PHASE_START)
@@ -1715,8 +1610,6 @@ class Shell:
             except Exception:
                 _log.exception("record_play")
         try:
-            # A game that hangs or is being ended does not give back its trigger resistance any more
-            # (2026-10-28: L2 stayed stiff after Alan Wake 2)
             if self.input.release_triggers():
                 _log.info("Trigger released after %s", app.entry_id)
         except Exception:
@@ -1724,18 +1617,14 @@ class Shell:
         self._mouse.pop(app.app_id, None)
         self._reveal_mouse.pop(app.app_id, None)
         self._opti.discard(app.app_id)
-        # What pointed to the ended app goes with it; the Control Center (where the game was closed) closes along with
-        # the usual animation: hold keeps the overlay until the end of the fade-out (request 2026-11-20: it disappeared
-        # without animation because hold=False hid the overlay immediately)
         gone = [v for v in self._views if v.app_id == app.app_id]
         self._remove_views(gone, None, hold=any(v.name == "cc" for v in gone))
         back = self.procs.by_app_id(self._return_to.pop(app.entry_id, 0) or 0)
         if self._front_id == app.app_id and back is not None and back.app_id not in self._closing:
-            self._bring_front(back)         # browser of a launcher login closes: back to the launcher
+            self._bring_front(back)
         elif self._front_id == app.app_id:
-            self._front_id = None           # Gamescope shows the Home by itself
+            self._front_id = None
             self._set_detached(False)
-        # Rewrite the list at the root so that the ended app does not remain in it
         self.focus.set_foreground(self._front_id)
         self._apply()
         for waiter in list(self._waiters):
@@ -1769,7 +1658,6 @@ class Shell:
             return True
         return self._runtime(app) < EARLY_EXIT_S
 
-    # ================================================================ Starten
     def _games_running(self, except_entry: str = "") -> list:
         return [a for a in self.procs.running()
                 if a.spec.kind in GAME_KINDS and a.entry_id != except_entry
@@ -1805,21 +1693,14 @@ class Shell:
                 raise LaunchError("The files of “%s” can't be reached right now. Is the drive with your games "
                                   "connected?" % entry.title,
                                   reason="unavailable")
-            # Archive game where the installer could not decide on a launch file:
-            # that is not the disk's fault. If one has been chosen meanwhile, the launcher
-            # checks it; otherwise the page opens the picker for this identifier.
             if not entry.option("exe"):
                 raise LaunchError("No executable has been chosen for “%s” yet." % entry.title,
                                   reason="needs-exe")
-        # Steam games hand over to Steam and close everything in the process (own prompt). A
-        # launcher game in follow-up does not ask: _spec_ready waits for its end (E99)
         others = [a for a in self._games_running(entry_id) if not self._after_game(a)] \
             if entry.kind == "game" and entry.source != "steam" else []
         if others and not close_other:
             return {"needsConfirm": "close-other", "other": self._entry_view(others[0])}
 
-        # Another game is running (or still starting): the question "close the other game?" comes first, right here, with the Control Center
-        # and the running game left as they are. The loading screen (a page of the Home) opens only for a launch that really goes ahead.
         if entry.kind == "game" and not close_other:
             running = [a for a in self._games_running(entry_id) if not self._after_game(a)]
             if running:
@@ -1831,12 +1712,11 @@ class Shell:
         self._launch_clicked = time.monotonic()
         self._emit_launching(entry_id, "prepare", "Preparing “%s”…" % entry.title)
         if self._front_id is not None:
-            # Another app (Desktop ...) in front hides the Home, where the loading screen is: the Home comes up for it at once
             self._front_id = None
             self._set_detached(False)
             self.focus.set_foreground(None)
-        self._drop_views(lambda v: v.name != "cc", hold=False)     # the Control Center the click came from gives way to the loading screen
-        self._apply()                           # state.starting now: the loading screen opens on the click
+        self._drop_views(lambda v: v.name != "cc", hold=False)
+        self._apply()
         work = self._background(build_spec, entry, self.app)
         work.add_done_callback(lambda f: self.sched.soon(
             lambda: self._spec_ready(entry, f, close_other, confirmed, result)))
@@ -1866,7 +1746,7 @@ class Shell:
                 if self.ending:
                     raise LaunchError("The console is quitting.", reason="ending")
                 if self.procs.by_entry(entry_id) is not None or entry_id in self._preparing:
-                    result.set_result(self.procs.by_entry(entry_id))   # meanwhile started via the tile
+                    result.set_result(self.procs.by_entry(entry_id))
                     return
                 spec.background = True
                 spec.argv = [*spec.argv, *[str(a) for a in args]]
@@ -1904,8 +1784,6 @@ class Shell:
                 value.add_done_callback(lambda f: chain(f, result))
             else:
                 if not (isinstance(value, dict) and value.get("ok")):
-                    # e.g. the prompt "close other game?": the loading screen from just now
-                    # ("is still being ended") has thereby been settled
                     self._emit_launching(entry.id, "cancelled")
                 result.set_result(value)
         self._when_gone([old.app_id], CLOSE_OTHER_S, then=again,
@@ -1919,8 +1797,6 @@ class Shell:
         self._cancel_wanted.discard(entry.id)
         self._emit_launching(entry.id, "failed")
         self._apply()
-        # The caller from just now is long back (Future): the page learns the reason as an
-        # event, with identifier (e.g. needs-exe -> launch file picker)
         self.report_launch_error(entry.id, exc, entry.title)
         if not result.done():
             result.set_exception(exc)
@@ -1945,13 +1821,13 @@ class Shell:
             return True
         cancel = self._adopting.get(entry_id)
         if cancel is not None:
-            cancel.set()                    # the copy cleans up itself and reports AdoptCancelled
+            cancel.set()
             self._emit_launching(entry_id, "prepare", "Canceling the import…")
             return True
         self._cancel_wanted.add(entry_id)
         waiter = self._tail_waits.pop(entry_id, None)
         if waiter is not None:
-            self._finish_waiter(waiter)     # waiting for a follow-up: cancel right away, not only after it
+            self._finish_waiter(waiter)
         return True
 
     def cancel_preparing(self) -> int:
@@ -1960,13 +1836,11 @@ class Shell:
         copy must not hold up the end of the process by minutes. Returns how many there were."""
         entries = list(self._preparing)
         for cancel in list(self._adopting.values()):
-            cancel.set()                    # first and without detour: the copies
+            cancel.set()
         for entry_id in entries:
             try:
                 self.cancel_launch(entry_id)
             except Exception as e:
-                # e.g. Gamescope is already gone and the prompt can no longer be
-                # closed: the remaining aborts must not get stuck on it
                 _log.warning("Launch of %s could not be aborted cleanly: %s", entry_id, e)
         return len(entries)
 
@@ -1985,7 +1859,7 @@ class Shell:
         goes as app.launching {phase: "prepare", text, percent} to the loading screen."""
         cancel = self._adopting.get(entry_id)
         if cancel is None or cancel.is_set() or not total or total <= 0:
-            return                          # no copy (any more) or already cancelled
+            return
         percent = max(0, min(100, int(100 * done / total)))
         if self._adopt_percent.get(entry_id) == percent:
             return
@@ -2026,7 +1900,6 @@ class Shell:
         try:
             spec: LaunchSpec = work.result()
         except AdoptionRequired as e:
-            # E24: never copy without a prompt; after a copy do not ask a second time
             if cancelled:
                 self._launch_cancelled(entry, result)
             elif adopted or self.adopt_prefix is None:
@@ -2041,8 +1914,6 @@ class Shell:
             self._launch_cancelled(entry, result)
             return
         others = self._games_running(entry.id) if spec.kind in GAME_KINDS else []
-        # Launcher game in follow-up (E99): do not ask, wait for its end. Without SIGKILL: if it is
-        # still there afterwards (or has a window again), it counts like any game on the second pass
         tail = [] if waited else [a for a in others if self._after_game(a)]
         others = [a for a in others if a not in tail]
         if others and not close_other:
@@ -2060,7 +1931,7 @@ class Shell:
                 self._spec_ready(entry, work, close_other, confirmed, result, adopted, waited=True)
             waiter = self._when_gone([a.app_id for a in tail], self._after_game_seconds(tail), kill=False, then=again)
             if waiter is not None:
-                self._tail_waits[entry.id] = waiter     # "Cancel" in the loading screen does not wait until the end
+                self._tail_waits[entry.id] = waiter
             return
         if others:
             names = ", ".join("“%s”" % self._app_title(a) for a in others)
@@ -2076,7 +1947,6 @@ class Shell:
             return
         self._start(entry, spec, result)
 
-    # ---------------------------------------------------------------- Prefix adoption (E24)
     @staticmethod
     def adoption_text(title: str, info: Any = None) -> str:
         """Text of the prompt before the adoption: game name, the launchers' hint
@@ -2136,7 +2006,6 @@ class Shell:
         if self.ending or entry.id in self._cancel_wanted:
             self._launch_cancelled(entry, result)
             return
-        # The copy is in place: the launch job is rebuilt and now points to it
         self._emit_launching(entry.id, "prepare", "Preparing “%s”…" % entry.title)
         again = self._background(build_spec, entry, self.app)
         again.add_done_callback(lambda f: self.sched.soon(
@@ -2147,10 +2016,7 @@ class Shell:
             self._launch_cancelled(entry, result)
             return
         try:
-            # E109: keep the game mode key mapping from the option (only spec.mouse == "game")
             apply_pad_keys(spec, entry)
-            # entry stays in _preparing until the app is registered as "loading": the manager
-            # reports "started" already during launch(), and it must not be paused meanwhile
             app = self.procs.launch(spec)
         except BaseException as e:
             self._launch_failed(entry, result, e)
@@ -2163,14 +2029,10 @@ class Shell:
         self._preparing.discard(entry.id)
         touch = getattr(self.library, "touch", None)
         if touch:
-            touch(entry.id)                 # tile moves to the front immediately
+            touch(entry.id)
         self._emit_launching(entry.id, "starting", "Starting “%s”…" % (spec.title or entry.title))
-        # The starting app is in front from the first moment (its loading screen is its screen): whatever happens
-        # meanwhile (Control Center, Home), its window comes to the front the moment it appears
         self._front_id = app_id
         self._set_detached(False)
-        # Gamescope keeps the Home as the base layer until the window exists (_on_visible brings the app forward): switching to an
-        # app that has no window yet showed a black picture between the Home and the loading screen
         self._apply()
         result.set_result({"ok": True, "appId": app_id})
         if app.visible:
@@ -2223,7 +2085,7 @@ class Shell:
                 if attempt:
                     time.sleep(1.0)
                     if entry_id in self._preparing or self.procs.by_entry(entry_id) is not None:
-                        return                      # started again meanwhile: that launch is not ours to end
+                        return
                 try:
                     done = subprocess.run([exe, "--json", "stop", "--force", m.group(1)], stdin=subprocess.DEVNULL,
                                           capture_output=True, text=True, timeout=15)
@@ -2239,14 +2101,12 @@ class Shell:
     def close_app(self, app: Any, kill: bool = False) -> None:
         self._closing.add(app.app_id)
         if app.frozen:
-            self.procs.thaw(app)            # a paused process cannot answer SIGTERM
+            self.procs.thaw(app)
         (self.procs.kill if kill else self.procs.close)(app)
         if self._front_id == app.app_id and app.app_id not in self._launching:
-            # The game exits politely and its cloud saves are synced afterwards, which can take a while: its window is no longer shown nor
-            # focused from now on, the Home is in front at once (the process just finishes in the background)
             self.go_home()
         elif self.procs.by_app_id(app.app_id) is not None:
-            self._check_reality()           # its window may already be gone: Home operable right away
+            self._check_reality()
         self._apply()
 
     def cloud_state(self, entry_id: str, uploading: bool) -> None:
@@ -2255,7 +2115,7 @@ class Shell:
         if app is None:
             return
         if uploading:
-            self.game_ended(entry_id)                   # the game is gone, whichever signal came first
+            self.game_ended(entry_id)
             self._syncing.add(app.app_id)
         else:
             self._syncing.discard(app.app_id)
@@ -2273,7 +2133,6 @@ class Shell:
             self.go_home()
         self._apply()
 
-    # ---------------------------------------------------------------- wait until apps are gone
     def _when_gone(self, app_ids: list[int], seconds: float, then: Callable[[], None],
                    failed: Callable[[], None] | None = None, kill: bool = True) -> dict | None:
         """then() as soon as all are gone. After seconds: with kill SIGKILL and another CLOSE_KILL_S, then
@@ -2304,7 +2163,7 @@ class Shell:
         if not waiter["ids"]:
             self._finish_waiter(waiter)
         elif not waiter["killed"]:
-            waiter["killed"] = True         # polite was not enough
+            waiter["killed"] = True
             for app_id in list(waiter["ids"]):
                 app = self.procs.by_app_id(app_id)
                 if app is not None:
@@ -2314,21 +2173,20 @@ class Shell:
         else:
             self._finish_waiter(waiter, ok=False)
 
-    # ================================================================ Session end and handover
     def after_shutdown(self, then: Callable[[], None]) -> None:
         """Closes all running apps and then calls then() (even if one gets stuck:
         shutting down must not fail because of one game). Returns immediately: the stages of
         ending run via timers, the main loop stays free (picture, pad, RPC)."""
         self.ending = True
         try:
-            self.cancel_preparing()                 # running prefix copies end too
+            self.cancel_preparing()
             apps = list(self.procs.running())
             for app in apps:
                 if app.app_id not in self._closing:
                     self.close_app(app)
             self._when_gone([a.app_id for a in apps], SHUTDOWN_S, then=then, failed=then)
         except BaseException:
-            self.ending = False                     # sonst startete danach nie wieder etwas
+            self.ending = False
             raise
 
     def interruptions(self) -> tuple[list[str], list[str]]:
@@ -2367,7 +2225,6 @@ class Shell:
         except Exception:
             return 0
 
-    # ================================================================ Bildschirmtastatur, Maus
     def osk_open(self, purpose: str, initial: str = "", title: str = "", secret: bool = False,
                  learn: bool = True, on_close: Callable[[], None] | None = None) -> Any:
         """purpose "app": types via XTEST into the front app (it keeps running meanwhile).
@@ -2413,8 +2270,6 @@ class Shell:
             self._drop_views(hold=False)
             self.open_view("screens", {"screen": screen, "params": params}, mode=ACTIVE, takes_input=True)
             return {}
-        # The page changes to the screen while it is still behind; only when it confirms (ui.ready) does the Home come to the
-        # front, so the board never shows for a moment before the screen
         started = time.monotonic()
         token = object()
         self._ui_open_token = token
@@ -2440,8 +2295,6 @@ class Shell:
 
     def osk_done(self, text: str | None) -> None:
         if self._osk is not None:
-            # The page closes itself with its exit animation right after sending this: the overlay window and the blur stay up for the
-            # grace time (hold) instead of going away at once, which is what cut the animation off.
             self.close_view(self._osk, text, hold=True)
 
     def _osk_for_app(self) -> bool:
@@ -2463,13 +2316,13 @@ class Shell:
 
     def _osk_direct_flush(self) -> None:
         self._osk_direct_timer = None
-        if self.input.typing_busy():        # first the backspace before it (XTEST), then the text
+        if self.input.typing_busy():
             self._osk_direct_timer = self.sched.later(OSK_DIRECT_WAIT_MS, self._osk_direct_flush)
             return
         while self._osk_direct:
             name, text = self._osk_direct.pop(0)
             if not self.osk_send(paths.osk_socket(name), text):
-                self.input.type_text(text)  # input missing (Chrome, older version): as before
+                self.input.type_text(text)
 
     def return_after(self, entry_id: str) -> None:
         """The app that is in front now comes to the front again when entry_id ends (browser for the
@@ -2489,8 +2342,6 @@ class Shell:
                 self._reveal_mouse[app_id] = self._mouse.get(app_id)
             self._mouse[app_id] = True
         elif app_id in self._reveal_mouse:
-            # The mouse only applied to the launcher (login, update). If it stayed on, the pad would also steer
-            # the game via XTEST: stick = mouse, circle = Escape (E99)
             before = self._reveal_mouse.pop(app_id)
             if before is None:
                 self._mouse.pop(app_id, None)
@@ -2521,7 +2372,6 @@ class Shell:
         if front is None:
             return False
         if self.focus.overlay_mode != ACTIVE and self._settled and self._top() is None:
-            # no overlay in between (call not from the Control Center): right away, after the short pause
             app_id = front.app_id
             self.sched.later(OPTISCALER_DELAY_MS, lambda: self._run_for(app_id, fn))
             return True
@@ -2531,7 +2381,7 @@ class Shell:
     def _run_for(self, app_id: int, fn: Callable[[Any], None]) -> None:
         front = self._effective_front()
         if front is None or front.app_id != app_id or front.frozen or self._top() is not None:
-            return                          # meanwhile switched or in the overlay again
+            return
         try:
             fn(front)
         except Exception:
@@ -2556,13 +2406,12 @@ class Shell:
     def _press_for(self, app_id: int, key: str) -> None:
         front = self._effective_front()
         if front is None or front.app_id != app_id or front.frozen or self._top() is not None:
-            return                          # meanwhile switched or in the overlay again
+            return
         try:
             self.input.press_key(key)
         except Exception:
             _log.exception("Key %s for %s", key, front.entry_id)
             return
-        # The same key opens and closes the menu: with it the pad switches between menu and game
         if app_id in self._opti:
             self._opti.discard(app_id)
         else:
@@ -2573,16 +2422,15 @@ class Shell:
         front = self._front_app()
         if front is None:
             raise RpcError("Mouse mode only works when an app is in the foreground.", "NoApp")
-        self._reveal_mouse.pop(front.app_id, None)     # the user decided themselves: that applies, also in the game
-        self._opti.discard(front.app_id)               # also with respect to the OptiScaler menu (E118)
+        self._reveal_mouse.pop(front.app_id, None)
+        self._opti.discard(front.app_id)
         if not on and front.spec.mouse in OWN_PROFILES:
-            self._mouse.pop(front.app_id, None)        # back to the app's key or game mode, not "nothing at all"
+            self._mouse.pop(front.app_id, None)
         else:
             self._mouse[front.app_id] = bool(on)
         self._apply()
         return {"mouseMode": self._real_mouse(front)}
 
-    # ================================================================ RPC
     def register_rpc(self, rpc: Any) -> None:
         def need_app(params: dict) -> Any:
             app = self.procs.by_entry(str(params.get("id", "")))
@@ -2596,8 +2444,6 @@ class Shell:
             return {"ok": True, "appId": app.app_id}
 
         def app_close(params: dict) -> dict:
-            # E141: if closing would abort something (download in the App Store), first with confirmed: the page asks itself with
-            # app.closeNote beforehand; if the state has changed since, the sentence comes back here
             app = need_app(params)
             note = None if params.get("confirmed") is True else self.close_note(app)
             if note:
@@ -2611,8 +2457,6 @@ class Shell:
             return {"note": (self.close_note(app) if app is not None else None) or ""}
 
         def app_kill(params: dict) -> dict:
-            # "Cancel" in the loading screen: as long as preparation is still going on (building the job, copying
-            # the prefix), there is no app that could be ended
             cancelled = self.cancel_launch(str(params.get("id", "")))
             app = self.procs.by_entry(str(params.get("id", "")))
             if app is not None:
@@ -2637,8 +2481,6 @@ class Shell:
                 return self.launch(entry_id, bool(params.get("closeOther")),
                                    bool(params.get("confirmed")))
             except LaunchError as e:
-                # rejected immediately (not installed, disk gone, launch file missing): the
-                # page gets the same message as for errors that only show up later
                 self.report_launch_error(entry_id, e)
                 raise
 
@@ -2646,7 +2488,7 @@ class Shell:
         rpc.register("app.focus", app_focus)
         def app_home(params: dict) -> dict:
             self.go_home()
-            self.rpc.emit("ui.home", {}, target="home")         # also leaves the screen the Home page is on (Settings, Library ...)
+            self.rpc.emit("ui.home", {}, target="home")
             return {}
 
         rpc.register("app.home", app_home)
@@ -2656,7 +2498,6 @@ class Shell:
         rpc.register("app.adopt", lambda p: self.adopt_answer(str(p.get("id", "")), bool(p.get("ok"))))
         rpc.register("app.optiscaler", lambda p: self.optiscaler_menu())
         rpc.register("overlay.close", lambda p: self.page_closed(p.get("view"), p.get("serial")) or {})
-        # If a view remains underneath (keyboard over the Control Center), the background should stay blurred
         rpc.register("overlay.closing", lambda p: (self.focus.fade_blur(int(p.get("ms") or 180)) if len(self._views) <= 1 else None) or {})
         rpc.register("overlay.confirmResult",
                      lambda p: self.confirm_result(str(p.get("id", "")), p.get("value")) or {})

@@ -18,7 +18,7 @@ from .launch.spec import LaunchError
 
 _log = log.get("standalone")
 
-LIVE_MARKER = "/run/archiso"                     # exists in the live system of the ISO (archiso)
+LIVE_MARKER = "/run/archiso"
 
 
 def installer_mode() -> bool:
@@ -112,7 +112,7 @@ class StandaloneFocus:
         self.foreground: int | None = None
         self.overlay_mode = "hidden"
         self.pending: tuple = ()
-        self.hide_windows: Callable[[int], tuple] | None = None        # set by Home like on the real one: there is nothing to hide here
+        self.hide_windows: Callable[[int], tuple] | None = None
         self.on_launcher: Callable[[int, bool], None] | None = None
         self._observers: list[Callable[[], None]] = []
         self._show: Callable[[str, bool, bool], None] | None = None
@@ -128,7 +128,7 @@ class StandaloneFocus:
     def tag_window(self, role: str, xid: int) -> None:
         if role in ("overlay", "toast") and self._show is not None:
             from gi.repository import GLib
-            GLib.idle_add(lambda: self._window(role, False) or False)      # after the first map: the page has started by then
+            GLib.idle_add(lambda: self._window(role, False) or False)
 
     def start(self) -> None:
         pass
@@ -145,7 +145,7 @@ class StandaloneFocus:
     def toast_visible(self, on: bool) -> None:
         self._window("toast", bool(on), False)
         if on:
-            self._window("home", True)              # the notification must not keep the keyboard from Home
+            self._window("home", True)
 
     def apply_session_defaults(self) -> None:
         pass
@@ -162,14 +162,12 @@ class StandaloneFocus:
     def set_pending(self, app_ids: tuple) -> None:
         self.pending = tuple(app_ids)
 
-    # The blur behind the overlay is an effect of Gamescope's compositor: here there is none, so these only have to exist.
     def fade_blur(self, ms: int = 180) -> None:
         pass
 
     def refresh_blur(self) -> None:
         pass
 
-    # No app is ever started, so there is no launcher, no game window and nothing to wait for.
     def waits_for_game(self, app_id: int) -> bool:
         return False
 
@@ -218,7 +216,7 @@ class NoApps:
         pass
 
     def adopt(self) -> list[Any]:
-        return []                                   # no app of an earlier Home is running while the system is being installed
+        return []
 
     def on_change(self, fn: Callable[[Any, str], None]) -> None:
         self._observers.append(fn)

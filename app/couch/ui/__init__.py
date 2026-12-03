@@ -76,7 +76,7 @@ def _splash_overlay(host, view):
     from .. import splash
     try:
         area = splash.make_area()
-    except Exception:                       # the boot screen is only decoration: Home must start without it
+    except Exception:
         from .. import log
         log.get("ui").exception("no boot screen in Home's window")
         return view

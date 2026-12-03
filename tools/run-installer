@@ -1,7 +1,4 @@
 #!/usr/bin/bash
-# Opens the system installer of Vorbis OS as a window on the desktop (nested Gamescope), on a SIMULATED machine: three disks, an AMD
-# card, a run that only waits. Nothing is written to any disk; the settings go to a throw-away folder. Close the window to end it.
-#   tools/run-installer [--bios]       --bios: pretend the machine started in legacy BIOS mode
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 root="$(dirname "$here")"
 unset COUCH_TEST_ROOT COUCH_TEST COUCH_AURELIA_CMD COUCH_LOG_STDERR

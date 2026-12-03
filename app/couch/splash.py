@@ -13,10 +13,10 @@ import os
 import time
 
 THEME_DIR = "/usr/share/plymouth/themes/vorbis"
-FRAMES = 70                                      # bar-0.png ... bar-69.png: 1400 ms of the travelling piece at 50 pictures per second
+FRAMES = 70
 FRAME_MS = 20
 BAR_SIZE = (480, 4)
-BAR_GAP = 50                                     # between the lettering and the bar, at 1920x1080
+BAR_GAP = 50
 
 
 def visible_marker() -> str:

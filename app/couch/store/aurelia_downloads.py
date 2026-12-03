@@ -29,7 +29,7 @@ _log = log.get("store.aurelia")
 STEP_S = 1.0
 PUBLISH_S = 1.0
 SAVE_S = 2.0
-VERIFY_HOLD_S = 0.8            # how long a finished check stays on screen (at 100 %) before "Installing"
+VERIFY_HOLD_S = 0.8
 OP_TEXT = {"verify": "Verifying …", "move": "Moving …"}
 STATES = {"queued": "Waiting", "downloading": "Installing …", "cancelling": "Cancelling …",
           "removing": "Uninstalling …", "pausing": "Pausing …", "paused": "Paused"}
@@ -57,7 +57,7 @@ def _last_json(text: str) -> dict:
         return {}
 
 
-DLC_OFF_KEY = "games.dlc_off"          # {"<app id>": [DLC app ids the person turned off]}, kept even while the game is not installed
+DLC_OFF_KEY = "games.dlc_off"
 
 
 def dlc_off(config: Any, appid: int) -> set:
@@ -136,7 +136,7 @@ def installed_ids() -> set:
     return {g["app_id"] for g in owned_games() if g.get("is_installed")}
 
 
-RESCAN_AGAIN_S = (3.0, 10.0)      # after an uninstall: the library is read again, Aurelia may answer the old list at first
+RESCAN_AGAIN_S = (3.0, 10.0)
 
 class AureliaDownloads:
     def __init__(self, wiring: Any, ctx: Any, clock=time.time, popen=subprocess.Popen):
@@ -150,7 +150,7 @@ class AureliaDownloads:
         self.closed = False
         self.file = os.path.join(paths.state_dir(), "store-steam.json")
         self.queue: list[dict] = self._load()
-        for job in self.queue:                  # new start: what was in progress starts over (Aurelia resumes from disk)
+        for job in self.queue:
             if job.get("state") in ("downloading",):
                 job["state"] = "queued"
         self._save_dirty = threading.Event()
@@ -160,7 +160,6 @@ class AureliaDownloads:
         self.thread: threading.Thread | None = None
         self._last_publish = 0.0
 
-    # ------------------------------------------------------------ Fila (a mesma interface de SteamDownloads)
     def _load(self) -> list[dict]:
         try:
             with open(self.file, encoding="utf-8") as fh:
@@ -209,7 +208,7 @@ class AureliaDownloads:
                                    **({"op": op or ("update" if update else "install")} if (update or op) else {}),
                                    **({"dest": dest} if dest else {})})
                 self._save()
-        self.wiring.main.post(self.publish)       # already appears on the game page and in Home, without waiting for the first progress from Aurelia
+        self.wiring.main.post(self.publish)
         self.start()
         self.wake.set()
 
@@ -232,7 +231,6 @@ class AureliaDownloads:
                 return False
             job["cancel"] = True
             job["pause"] = False
-            # Cancelled by hand: what an install had downloaded is deleted. An update, a verification or a move never deletes the game.
             job["wipe"] = str(job.get("op") or "install") == "install"
             job["state"] = "cancelling"
             self._save()
@@ -257,7 +255,6 @@ class AureliaDownloads:
             job["state"] = "pausing" if running else "paused"
             self._save()
         if running:
-            # Off the caller's thread (the main loop): `aurelia install pause` and the wait for the process can take seconds
             threading.Thread(target=self._pause_install, args=(appid,), name="couch-store-pause", daemon=True).start()
         self.wiring.main.post(self.publish)
         self.wake.set()
@@ -269,7 +266,7 @@ class AureliaDownloads:
             if job is None or not job.get("pause"):
                 return False
             job["pause"] = False
-            job["resume"] = True            # the first attempt goes on through Aurelia's backlog entry; a retry is a plain install
+            job["resume"] = True
             job["state"] = "queued"
             self._save()
         self.wiring.main.post(self.publish)
@@ -277,7 +274,6 @@ class AureliaDownloads:
         self.wake.set()
         return True
 
-    # ------------------------------------------------------------ Fio
     def start(self) -> None:
         if self.thread is None or not self.thread.is_alive():
             self.thread = threading.Thread(target=self._run, name="couch-store-aurelia", daemon=True)
@@ -286,7 +282,7 @@ class AureliaDownloads:
     def stop(self) -> None:
         self.closed = True
         with self.lock:
-            self._save()                    # what the saver thread had not written yet
+            self._save()
         self.wake.set()
         proc = self.proc
         if proc is not None and proc.poll() is None:
@@ -329,7 +325,6 @@ class AureliaDownloads:
             self._last_publish = now
             self.wiring.main.post(self.publish)
 
-    # ------------------------------------------------------------ One step: the next job in the queue
     def step(self) -> bool:
         """Um trabalho por vez. False: nada mais a fazer."""
         with self.lock:
@@ -360,16 +355,16 @@ class AureliaDownloads:
         elif op == "install":
             if job.get("lib"):
                 argv += ["--library", job["lib"]]
-            argv += dlc_args(exe, appid, dlc_off(self.app.config, appid))      # only the DLC that are on come along
+            argv += dlc_args(exe, appid, dlc_off(self.app.config, appid))
         elif op == "move":
             argv.append(job.get("dest") or "")
         with self.lock:
             live = self.find(appid)
             if live is not None:
                 live["resume"] = False
-                live["verifying"] = False           # a new attempt counts from zero again
+                live["verifying"] = False
                 live.pop("_vdone", None)
-                live["_prior"] = int(live.get("_raw_done") or live.get("dl_done") or 0)     # what was downloaded before this attempt: the size of the check
+                live["_prior"] = int(live.get("_raw_done") or live.get("dl_done") or 0)
                 live["_reused"] = live["_fetched"] = 0
         _log.info("Store: aurelia %s %d (%s)", op, appid, job.get("dest") or job.get("lib"))
         try:
@@ -403,7 +398,7 @@ class AureliaDownloads:
             live = self.find(appid)
             cancelled = bool(live and live.get("cancel"))
         if cancelled:
-            return                              # o passo seguinte trata o cancelamento
+            return
         with self.lock:
             live = self.find(appid)
             paused = bool(live and live.get("pause"))
@@ -414,10 +409,8 @@ class AureliaDownloads:
                 self._save()
         if paused:
             self.wiring.main.post(self.publish)
-            return                              # paused by hand: stays in the queue, nothing is reported or retried
+            return
         if self.closed:
-            # The console is shutting down (stop() ended the process): the download is not over. It stays in the queue as it was and the
-            # next start goes on from the disk. Dropping it here (the process ended with -15) is what made it vanish at every restart.
             with self.lock:
                 live = self.find(appid)
                 if live is not None:
@@ -445,8 +438,6 @@ class AureliaDownloads:
             if incomplete:
                 why = "The download stopped before it finished."
             _log.warning("Store: aurelia install %d falhou: %s", appid, why)
-            # No network (yet): not a failure of the download. At start the Wi-Fi comes up well after the console, so it waits and tries again,
-            # without using up the retries, until the connection is there.
             net = str(result.get("type") or "") in ("offline", "network_timeout") or "unreachable" in why.lower() or "offline" in why.lower()
             with self.lock:
                 live = self.find(appid)
@@ -459,7 +450,6 @@ class AureliaDownloads:
                     live["state"] = "queued"
                     self._save()
             if retry:
-                # The Aurelia daemon that was downloading was stopped (a game was opened and needs its own daemon): start over from disk
                 _log.info("Store: aurelia install %d interrupted (%s); starting over shortly", appid, why[:80])
                 self.wake.wait(15.0 if net else 8.0)
                 return
@@ -512,16 +502,11 @@ class AureliaDownloads:
                 return
             live["state"] = "downloading" if ev.get("state") in ("downloading", "verifying", "moving") else "queued"
             live["percent"] = int(float(ev.get("percent") or 0))
-            # On a resume Aurelia first reads what is on the disk and checks it chunk by chunk, counting it as done ("reused"). While the
-            # progress comes only from that, it is a verification, not a download: only real downloaded bytes make it "Downloading"
             done, reused = int(ev.get("bytes_downloaded") or 0), int(ev.get("reused_bytes") or 0)
             fetched = max(0, done - reused)
             prev_reused, prev_fetched = int(live.get("_reused") or 0), int(live.get("_fetched") or 0)
             if fetched > prev_fetched:
                 if live.get("verifying"):
-                    # The first byte that really had to be downloaded ends the check. The bar did not necessarily get to the end before
-                    # that (the chunks are checked side by side), so the check is shown finished, at 100 %, for a moment before it
-                    # turns into "Downloading": otherwise it seemed to jump over the end.
                     now = time.monotonic()
                     started = live.get("_vdone")
                     if started is None:
@@ -534,15 +519,11 @@ class AureliaDownloads:
             live["_reused"], live["_fetched"] = reused, fetched
             prior = int(live.get("_prior") or 0)
             if live.get("verifying"):
-                # While it only checks what an earlier attempt had downloaded, the bar is that check (0 to 100 %), not a share of the whole
-                # game: otherwise it stops at the point where the download had stopped (18 %) and only then turns into "Downloading".
                 if live.get("_vdone") is not None:
                     live["percent"] = 100
                 elif prior > 0 and reused <= prior:
                     live["percent"] = min(99, int(reused * 100 / prior))
-            live["_raw_done"] = done               # the disk-size figure the verification above compares with
-            # What is shown is the download: what the network carries (compressed), like the Steam client. An Aurelia that does not count it
-            # sends the size on disk, which is then all there is.
+            live["_raw_done"] = done
             net_total = int(ev.get("download_total_bytes") or 0)
             if net_total > 0:
                 live["dl_done"] = min(int(ev.get("download_bytes") or 0), net_total)
@@ -584,7 +565,7 @@ class AureliaDownloads:
                 proc.wait(timeout=15)
             except subprocess.TimeoutExpired:
                 try:
-                    proc.terminate()                # still going: the pause flag is set, so the end of the process counts as a pause
+                    proc.terminate()
                 except OSError:
                     pass
 
@@ -597,14 +578,13 @@ class AureliaDownloads:
                 from . import steam_install
                 info = steam_install.manifests(self.ctx).get(appid)
                 if info and info["flags"] & steam_install.FULLY_INSTALLED:
-                    wipe = False                    # it was installed before: only a partial download could go, never the game
+                    wipe = False
             except Exception:                       # noqa: BLE001
                 _log.exception("Store: manifest of %d before cancelling", appid)
                 wipe = False
         deleted = False
         try:
             if wipe:
-                # Aurelia knows what is safe to delete: it refuses a folder that is unknown, shared with a base game (DLC) or finished
                 done = subprocess.run([exe, "--json", "install", "forget", str(appid), "--delete-files"], stdin=subprocess.DEVNULL,
                                       env=aurelia_env(), capture_output=True, text=True, timeout=600)
                 deleted = done.returncode == 0 and not _last_json(done.stdout).get("error")
@@ -657,10 +637,9 @@ class AureliaDownloads:
             self._drop(job, "“%s” was not uninstalled" % job["name"], why, ok=False)
         self.wiring.main.post(self._rescan)
         if ok:
-            for delay in RESCAN_AGAIN_S:            # Aurelia's list can still name the game for a moment after the uninstall
+            for delay in RESCAN_AGAIN_S:
                 threading.Timer(delay, lambda: self.wiring.main.post(self._rescan)).start()
 
-    # ------------------------------------------------------------ Fim
     def _fail_all(self, why: str) -> None:
         for job in self.jobs():
             self._drop(job, "“%s” was not installed" % job["name"], why, ok=False)

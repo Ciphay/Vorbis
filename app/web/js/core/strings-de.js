@@ -1,9 +1,6 @@
-// German texts of the UI (Du form, terms per 07 section 9). Same keys as strings.js (English, the source language).
-// Placeholders in curly braces are filled by fmt().
 
 export const DE = {
-  locale: "de-DE",                      // Datums- und Zahlformate (toLocaleString)
-  // Allgemein
+  locale: "de-DE",
   ok: "OK",
   cancel: "Abbrechen",
   close: "Schließen",
@@ -14,11 +11,10 @@ export const DE = {
   error: "Fehler",
   errorGeneric: "Das hat nicht geklappt.",
   select: "Auswählen",
-  quoted: "„{text}“",                   // ein Name im Satz (Spieltitel, Dateiname)
+  quoted: "„{text}“",
 
-  // Home
   tabGames: "Spiele",
-  tabApps: "Apps",                 // E140
+  tabApps: "Apps",
   tabMedia: "Medien",
   settings: "Einstellungen",
   library: "Spielebibliothek",
@@ -46,7 +42,6 @@ export const DE = {
   chipFsrAvailable: "Verfügbar",
   chipFsrUpgrade: "Aufgewertet",
 
-  // Optionsmenü eines Eintrags
   menuClose: "Schließen",
   menuCloseGame: "Spiel schließen",
   menuInfo: "Informationen",
@@ -56,7 +51,6 @@ export const DE = {
   renamedToast: "Heißt jetzt „{title}“.",
   renameResetToast: "Heißt wieder „{title}“.",
 
-  // Rückfragen
   closeGameTitle: "Spiel schließen?",
   closeAppTitle: "„{title}“ schließen?",
   closeGameText: "„{title}“ wird beendet. Nicht gespeicherter Fortschritt geht verloren.",
@@ -67,12 +61,10 @@ export const DE = {
   startOtherTitle: "„{title}“ starten?",
   startOtherText: "Dazu wird „{other}“ beendet. Nicht gespeicherter Fortschritt geht verloren.",
   start: "Starten",
-  // Rückweg: der Notgriff des Supervisors (geprüft); ob Steam selbst einen Punkt dafür hat, ist am Gerät offen
   cancelLaunchTitle: "Start abbrechen?",
   cancelLaunchText: "Der Start von „{title}“ wird abgebrochen.",
   cancelLaunchOk: "Start abbrechen",
 
-  // Ladebild und Fehler
   launching: "„{title}“ wird gestartet …",
   launchHintCancel: "Abbrechen",
   launchErrorTitle: "„{title}“ konnte nicht gestartet werden",
@@ -80,7 +72,6 @@ export const DE = {
   logTitle: "Protokoll: {title}",
   logEmpty: "Kein Protokoll vorhanden.",
 
-  // Spielebibliothek
   libTabInstalled: "Installiert",
   libTabAll: "Alle",
   libTabHidden: "Ausgeblendet",
@@ -90,8 +81,6 @@ export const DE = {
   libEmpty: "Hier gibt es noch nichts.",
   libEmptyHidden: "Keine ausgeblendeten Spiele.",
 
-  // ================================================================ Block web-library:
-  // Home, Hub, Bibliothek, Start-Ablauf, Bilder, Archiv-Installer, Papierkorb
   homePower: "Ein/Aus",
   homeArtJob: "Bilder werden geladen … {done} von {total}",
   homeFailed: "Die Bibliothek antwortet gerade nicht.",
@@ -244,7 +233,6 @@ export const DE = {
   insPlay: "Spielen",
   insToLibrary: "Zur Bibliothek",
 
-  // trash…: eigene Namen, die Trophäen (E124) haben trTitle, trSub, trEmpty (vorher galten deren Texte auch hier)
   sgOptions: "Optionen",
   sgMenuVerify: "Dateien prüfen",
   sgMenuMove: "Auf anderen Datenträger verschieben",
@@ -277,9 +265,7 @@ export const DE = {
   trMissing: "Der Ordner fehlt",
   secondsShort: "{n} s",
   minutesSeconds: "{m} Min. {s} s",
-  // ================================================================ Ende Block web-library
 
-  // Spieleinstellungen
   gsTitle: "Spieleinstellungen",
   gsSectionStart: "Start",
   gsSectionPicture: "Bild",
@@ -294,7 +280,6 @@ export const DE = {
   gsVerifyHint: "Vergleicht die Dateien mit Steam und lädt beschädigte neu.",
   gsDlcHint: "Schaltet dieses DLC für das Spiel ein oder aus.",
   gsSectionAdvanced: "Erweitert",
-  // Controller für Spiele ohne Controller-Unterstützung (E64)
   gsSectionPad: "Controller",
   gsPad: "Controller",
   gsPadAuto: "Automatisch",
@@ -349,7 +334,6 @@ export const DE = {
   perfCompact: "Kompakt",
   perfFull: "Ausführlich",
 
-  // Einstellungen
   settingsEmpty: "Auf dieser Seite gibt es nichts einzustellen.",
   settingsFailed: "Die Einstellung konnte nicht geändert werden.",
   settingsLoadFailed: "Die Seite konnte nicht geladen werden.",
@@ -357,7 +341,6 @@ export const DE = {
   hintOpen: "Öffnen",
   hintBack: "Zurück",
 
-  // Control Center
   ccHome: "Home",
   ccSwitcher: "Wechsler",
   ccNotifications: "Mitteilungen",
@@ -400,7 +383,6 @@ export const DE = {
   dlAgain: "Neu laden",
   dlRemove: "Aus der Liste entfernen",
   dlFailed: "Das hat nicht geklappt.",
-  // Datei-Explorer (E62)
   exTitle: "Dateien",
   exTileHint: "Downloads, Ordner und Laufwerke",
   exPlaces: "Orte",
@@ -477,7 +459,6 @@ export const DE = {
   exTrashEmptyTitle: "Papierkorb leeren?",
   exTrashEmptyText: "Alle {n} Einträge ({size}) werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
   exPickHere: "Diesen Ordner wählen",
-  // Store (E68)
   stTitle: "Store",
   stTileHint: "Spiele finden, kaufen und installieren",
   stSignInTitle: "Bei Steam anmelden",
@@ -489,7 +470,6 @@ export const DE = {
   stLoginStore: "Bei {store} anmelden",
   stGenre: "Genre",
   stGenreAll: "Alle Genres",
-  // Kopf des Stores: kurz, damit sechs Shops daneben passen (E94); welcher Shop, zeigt die Auswahl
   stGenreShort: "Genre", stLoginShort: "Anmelden", stLoggedInShort: "Angemeldet",
   stCount: "{n} Spiele",
   stListEmpty: "Hier gibt es gerade keine Spiele.",
@@ -530,11 +510,9 @@ export const DE = {
   stBuyHint: "Gekauft wird auf der Shop-Seite im Browser. Danach hier „Installieren“.",
   stJobPercent: "{text} · {n} %",
   stImageOf: "{n} von {total}",
-  // Trailer im Store (E132)
   stTrailer: "Trailer",
   stTrailerOf: "{name} · {n} von {total}",
   stTrailerFailed: "Der Trailer lässt sich gerade nicht abspielen.",
-  // Kacheln verschieben (E69, je Reihe seit E140)
   tileMove: "Kachel verschieben",
   tileMoveHint: "Links/Rechts verschiebt die Kachel. Kreuz übernimmt, Kreis bricht ab.",
   tileOrderReset: "Reihenfolge zurücksetzen",
@@ -543,19 +521,15 @@ export const DE = {
   uninstallTitle: "„{title}“ deinstallieren?",
   uninstallText: "Die Spieldateien werden von der Platte entfernt, Spielstände bleiben erhalten.",
   uninstallOk: "Deinstallieren",
-  // Flatpak-Apps deinstallieren (E140)
   uninstallAppText: "„{title}“ wird deinstalliert. Deine Daten in ~/.var/app/{id} bleiben.",
   uninstallAppBusy: "„{title}“ wird deinstalliert …",
   uninstallAppRunning: "Schließe „{title}“ zuerst, dann lässt es sich deinstallieren.",
-  // Apps ausblenden mit Weg zurück (E141): Kacheln der Seite („Dateien“, Mediengalerie) über home.setHidden
   menuHideApp: "Ausblenden",
-  hiddenAppToast: "Ausgeblendet. Zurück holst du es unter Einstellungen › Apps.",     // Titel der Einblendung: die App
-  // App Store schließen, während er etwas überträgt (E141, app.closeNote)
+  hiddenAppToast: "Ausgeblendet. Zurück holst du es unter Einstellungen › Apps.",
   closeBusyTitle: "„{title}“ trotzdem schließen?",
   closeBusyOk: "Trotzdem schließen",
   stOwnedEmpty: "Melde dich oben rechts an, dann stehen hier die Spiele, die dir gehören.",
   stOwnedNone: "Zu diesem Konto sind keine Spiele bekannt.",
-  // Spielstände (E63)
   svTitle: "Spielstände",
   svFolder: "Ordner der Spielstände",
   svNone: "Noch kein Ordner erkannt. Wähle ihn unter „Anderen Ordner wählen“ im Datei-Explorer.",
@@ -620,15 +594,12 @@ export const DE = {
   jobFailed: "Fehlgeschlagen",
   jobCancelled: "Abgebrochen",
 
-  // Ein/Aus
   powerConfirmTitle: "{label}?",
   powerConfirmRunning: "„{title}“ läuft noch und wird beendet. Nicht gespeicherter Fortschritt geht verloren.",
   powerConfirmRunningMany: "{n} Apps laufen noch und werden beendet. Nicht gespeicherter Fortschritt geht verloren.",
   powerKeyTitle: "Einschaltknopf",
-  // E38 (2026-10-14): Der zweite Druck schaltet nicht mehr sofort aus, der Kern fragt erst nach
   powerKeyHint: "Noch einmal drücken zum Ausschalten (mit Rückfrage).",
 
-  // Bildschirmtastatur
   oskDone: "Fertig",
   oskEnter: "Eingabe",
   oskSpace: "Leerzeichen",
@@ -637,7 +608,6 @@ export const DE = {
   oskEscape: "Escape",
   oskTitle: "Text eingeben",
 
-  // Hinweise im Overlay
   padLostTitle: "Controller getrennt",
   padWakeTitle: "Controller verbinden",
   padWakeText: "Drück die PS-Taste am Controller, um ihn nach dem Ruhemodus wieder zu verbinden.",
@@ -647,7 +617,6 @@ export const DE = {
   quitText: "Halte PS und Optionen gedrückt.",
   confirmCountdown: "Noch {n} s",
 
-  // ================================================================ Block web-settings: Einstellungen, Control Center, Overlay
   setLoading: "Wird geladen …",
   setSlow: "Das dauert gerade ungewöhnlich lange …",
   setUnavailable: "Die Einstellungen sind gerade nicht verfügbar.",
@@ -722,9 +691,7 @@ export const DE = {
   mouseL1R1Do: "Zurück / Vor",
   mousePs: "PS-Taste",
   mousePsDo: "Control Center",
-  // Zeiger-Modus (E97): Spiele, die man nur mit der Maus spielt (overlay/notices.js CARDS_KEYS)
   hintCardsTitle: "Mit dem Controller spielen",
-  // OptiScaler-Menü (E118): Hinweis opti-mode (overlay/notices.js), Belegung aus padmouse.KEYS_OPTI
   hintOptiTitle: "OptiScaler-Menü",
   hintOptiText: "Der Controller bedient jetzt das Menü. Options schließt es, danach steuert er wieder das Spiel.",
   optiDpadDo: "Eintrag wählen, Wert ändern",
@@ -755,28 +722,21 @@ export const DE = {
   hsHand: "Zu deinen Karten",
   hsOwnHero: "Zu deinem Helden",
   hsHeroPower: "Zur Heldenfähigkeit",
-  // ================================================================ Ende Block web-settings
 
-  // ================================================================ Block fix-web: Nachträge nach den Prüfungen
-  // Hinweis, solange die Konsole ausschaltet usw. (components/ending.js)
   endOff: "Die Konsole wird ausgeschaltet …",
   endReboot: "Die Konsole wird neu gestartet …",
   endRestart: "Vorbis OS startet neu …",
   endDesktop: "Wechsel zum Desktop …",
   endSteam: "Steam wird gestartet …",
   endClosing: "Wird geschlossen: {titles}",
-  // Hub: Nebenknöpfe (07 2.4, 11.2, 11.3)
   hubDesktopMode: "Zum Desktop-Modus wechseln",
   desktopModeLabel: "Zum Desktop wechseln",
   desktopModeText: "Laufende Spiele und Apps werden vorher geschlossen. Danach wechselt der Rechner in den Desktop-Modus.",
   lessThanMinute: "weniger als eine Minute",
-  // Absturz: der Satz des Kerns sagt dasselbe wie die Überschrift
   crashLogHint: "Was dabei passiert ist, steht im Protokoll.",
-  // Overlay
   padBackTitle: "Controller wieder verbunden",
   ccMic: "Mikrofon",
   ccMicNone: "Das Mikrofon ist gerade nicht verfügbar.",
-  // E139: Discord im Control Center (nur mit „Discord verwenden“); den echten Zustand kennt Vorbis OS nicht
   ccFriends: "Freunde",
   ccFriendsEmpty: "Noch keine Freunde.",
   ccFriendsSelect: "Auswählen",
@@ -816,8 +776,6 @@ export const DE = {
   ccDiscordNoApp: "Mikrofon und Ton schaltest du hier, solange ein Spiel oder eine App vorn ist. Im Home geht das in Discord selbst.",
   ccDiscordMissing: "Discord ist nicht installiert. Installieren unter Einstellungen › Apps › Discord.",
   ccDiscordStart: "Discord starten",
-  // E142: Fernseher im Control Center (nur mit „Fernseher übers Netz steuern“ und gekoppelt). Lautstärke und Stumm
-  // schalten um; den Pegel bzw. ob er stumm ist, kennt Vorbis OS nicht (Ton oft über einen Verstärker)
   ccTv: "Fernseher",
   ccTvVolDown: "Leiser",
   ccTvVolUp: "Lauter",
@@ -837,56 +795,36 @@ export const DE = {
   ccTvUnreachable: "Der Fernseher antwortet nicht",
   ccCardRecent: "Zuletzt gespielt",
   ccCardMedia: "Medien",
-  ccCardApps: "Apps",              // E140: zuletzt geöffnete App aus der Reihe „Apps“
+  ccCardApps: "Apps",
   ccPerfOverlayHint: "Gilt für alle Spiele.",
-  // Bild ändern
   artNowTile: "Kachel",
   artNowHero: "Hintergrund",
   artNoHero: "Kein Hintergrund",
-  // Archiv-Installer
   insRemaining: "Noch etwa {t}",
   fbRootsSep: " › ",
-  // ================================================================ Ende Block fix-web
-  // ================================================================ Block E99-web (Überarbeitung 2026-10-23)
-  // Ende Block E99-web
-  // ================================================================ Block E99-steam-settings (Überarbeitung 2026-10-23)
-  // Spieleinstellungen für Steam-Spiele (screens/game-settings.js): Steam startet das Spiel, die
-  // Schalter gehen über das unsichtbare Steam an Proton (E57)
   gsSteamFreezeHint: "Hält das Spiel samt Steam an, solange das Control Center oder das Home vorn ist. Ausgeschaltet läuft Steam weiter, und seine Controller-Belegung kann im Home Tasten auslösen.",
   gsSteamFsrHint: "Wertet FSR 3.1 im Spiel auf FSR 4 auf, wenn das Spiel es mitbringt und mit Proton-CachyOS startet. Gilt ab dem nächsten Start.",
   gsSteamHdrHint: "Gilt ab dem nächsten Start, wenn der Fernseher HDR gerade ausgibt und das Spiel mit Proton startet.",
   gsSteamManaged: "Proton-Version und Controller",
   gsSteamManagedValue: "Über Steam",
   gsSteamManagedHint: "Proton-Version, Controller-Belegung (Steam Input) und Startoptionen legt Steam für dieses Spiel fest. Ändern lassen sie sich in Steam unter „Eigenschaften“ des Spiels.",
-  // Ende Block E99-steam-settings
-  // ================================================================ Block E99-library (Überarbeitung 2026-10-23)
-  // Bibliothek: Reiter Favoriten, Sortierungen, Filter nach Herkunft (entry.origin), Buchstabensprung
   libTabFavorites: "Favoriten",
   libEmptyFavorites: "Noch keine Favoriten. Im Optionsmenü eines Spiels: „Zu den Favoriten“.",
   libSortPlaytime: "Spielzeit",
   libSortAdded: "Zuletzt hinzugefügt",
   libSortLetter: "Sortieren nach: {value} · {letter}",
-  // E134: einmal aus Lutris übernommen (source proton bzw. native), starten ohne Lutris
   libOriginImportedWin: "Übernommene Windows-Spiele",
   libOriginImportedLinux: "Übernommene Linux-Spiele",
   libOriginOwnWin: "Eigene Windows-Spiele",
   libOriginOwnLinux: "Eigene Linux-Spiele",
-  libOriginRom: "Emulator-Spiele (ROM-Ordner)",          // Quelle rom (E105)
-  libOriginFlatpak: "Flatpak",                           // erkannte Flatpak-Spiele (E140)
-  // Optionsmenü (lib.setFavorite, components/entry-actions.js)
+  libOriginRom: "Emulator-Spiele (ROM-Ordner)",
+  libOriginFlatpak: "Flatpak",
   favAddedToast: "„{title}“ steht jetzt bei den Favoriten.",
   favRemovedToast: "„{title}“ steht nicht mehr bei den Favoriten.",
-  // Hub: Spielzeit der laufenden Woche aus dem Sitzungsverlauf (lib.get week)
   hubWeek: "Diese Woche",
-  // Ende Block E99-library
-  // ================================================================ Block E99-saves (Überarbeitung 2026-10-23)
-  // Spielstände: automatische Sicherungen nach dem Spielen (screens/saves.js)
   svAuto: "automatisch",
   svAutoOn: "Nach jedem Spielen automatisch gesichert, die letzten {keep} bleiben.",
   svAutoOff: "Automatisch gesichert wird nicht (Einstellungen › Spiele).",
-  // Ende Block E99-saves
-  // ================================================================ Block E99-jumpspots (Überarbeitung 2026-10-23)
-  // Eigene Sprungstellen im Zeiger-Modus: Hinweis cards-mode (overlay/notices.js), Spieleinstellungen › Controller
   hintCardsSpotSet: "Create halten und Steuerkreuz, L1 oder R1 drücken merkt die Stelle des Zeigers für diese Taste.",
   cardsSpotOwnDo: "Zu deiner gemerkten Stelle",
   gsPadSpotsReset: "Sprungstellen zurücksetzen",
@@ -896,9 +834,6 @@ export const DE = {
   gsPadSpotsResetText: "Deine gemerkten Sprungstellen für dieses Spiel werden gelöscht.",
   gsPadSpotsResetOk: "Zurücksetzen",
   gsPadSpotsResetDone: "Sprungstellen zurückgesetzt.",
-  // Ende Block E99-jumpspots
-  // ================================================================ Block E99-store (Überarbeitung 2026-10-23)
-  // Store-Downloads: Menge, Geschwindigkeit, Restzeit (Control Center › Downloads)
   stDlAmount: "{got} von {total}",
   stDlLeft: "noch etwa {t}",
   stEtaMin: "{m} Min.",
@@ -907,21 +842,9 @@ export const DE = {
   stCancelUpdateTitle: "Update abbrechen?",
   stCancelUpdateText: "Das Update von „{title}“ wird nicht weiter installiert. Das Spiel bleibt in der bisherigen Fassung spielbar.",
   stUpdatePending: "Steam lädt vor dem nächsten Start ein Update.",
-  // Ende Block E99-store
-  // ================================================================ Block E99-browser-files (Überarbeitung 2026-10-23)
-  // Papierkorb im Explorer, solange die Größen noch nicht (oder nicht alle) gemessen sind
   exTrashSubCount: "{n} Einträge",
   exTrashSubOneCount: "1 Eintrag",
   exTrashEmptyTextCount: "Alle {n} Einträge werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
-  // Ende Block E99-browser-files
-  // ================================================================ Block E99-core-session (Überarbeitung 2026-10-23)
-  // Ende Block E99-core-session
-  // ================================================================ Block E99-launchers (Überarbeitung 2026-10-23)
-  // Ende Block E99-launchers
-  // ================================================================ Block E99-shell (Überarbeitung 2026-10-23)
-  // Ende Block E99-shell
-  // ================================================================ Block E99-editor (Überarbeitung 2026-10-23)
-  // Text-Editor im Datei-Explorer (screens/text-editor.js)
   teTitle: "Text-Editor",
   teOpenEdit: "Bearbeiten",
   teChanged: "Geändert",
@@ -963,39 +886,19 @@ export const DE = {
   teUnsavedText: "Sollen die Änderungen gespeichert werden?",
   teDiscardLeave: "Verwerfen",
   teStay: "Weiter bearbeiten",
-  // Ende Block E99-editor
-  // ================================================================ Block E99-integration (Überarbeitung 2026-10-23)
-  // Text-Editor: Entwurf, wenn PS lang (oder ein anderer Weg ohne Rückfrage) ihn mit ungespeicherten Änderungen schließt
   teDraftKept: "Nicht gespeichert, aber vorgemerkt für das nächste Öffnen.",
   teDraftLost: "Nicht gespeichert. Für einen Entwurf war kein Platz.",
-  // geschlossen, während das Speichern noch läuft (langsames USB-Laufwerk): nicht „nicht gespeichert“ sagen
   teDraftSaving: "Wird noch gespeichert. Klappt das nicht, ist der Stand für das nächste Öffnen vorgemerkt.",
   teDraftTitle: "Ungespeicherte Änderungen",
   teDraftText: "Der Editor wurde am {when} geschlossen, bevor du gespeichert hast. Möchtest du deine Änderungen zurückholen?",
   teDraftChanged: "Die Datei wurde seitdem geändert. Beim Speichern fragt der Editor nach.",
   teDraftRestore: "Zurückholen",
   teDraftDiscard: "Verwerfen",
-  // Control Center › Downloads: Downloads, die der Browser selbst lädt (local)
   dlLocalNote: "Lädt im Browser",
   dlLocalBusyNote: "Diesen Download lädt der Browser selbst. Anhalten oder Abbrechen geht hier nicht.",
-  // Ende Block E99-integration
-  // ================================================================ Block E100-itch (itch.io im Store, 2026-10-23)
-  // Store, Spielseite, Downloads, Bibliothek. Flache Schlüssel (stItch*): Listen wie stStores, stTabs und
-  // stDlNotes lassen sich aus einem eigenen Block nicht ergänzen; store-item.js, store.js und panels.js
-  // legen sie zusammen.
-  // Einrichtung: einmal eine eigene App im itch.io-Konto (Name und Redirect-URL zeigt die Tafel)
-  // Suche: ohne Suche über die Schnittstelle sucht itch.io selbst, im Browser
-  // Spielseite
   stFactSystem: "System",
-  // Control Center › Downloads, Bibliothek › Herkunft
-  // Ende Block E100-itch
-  // Block E102-proton
-  // Proton-Versionen (E101, E102): Aufträge der Proton-Warteschlange unter Control Center › Downloads
-  // (store_jobs mit store "proton"), Fehlerdialog eines Starts mit beschädigtem Proton (code proton-damaged).
-  // Flache Schlüssel: stDlNotes lässt sich aus einem eigenen Block nicht ergänzen; panels.js wählt.
   protonDlInstall: "Neue Proton-Version",
   protonDlRepair: "Proton-Reparatur",
-  // Erklärzeile im Fokus: Der Name ist in der schmalen Tafel oft gekürzt
   protonDlHint: "„{title}“ wird installiert. Mit Kreuz abbrechen.",
   protonDlRepairHint: "„{title}“ ist beschädigt und wird neu geladen. Mit Kreuz abbrechen.",
   protonCancelTitle: "Download abbrechen?",
@@ -1003,16 +906,7 @@ export const DE = {
   protonCancelRepairTitle: "Reparatur abbrechen?",
   protonCancelRepairText: "„{title}“ wird nicht neu geladen und bleibt vorerst beschädigt. Ein neuer Versuch setzt den Download dort fort, wo er aufgehört hat.",
   protonOpen: "Proton-Versionen",
-  protonCrumb: "Einstellungen › Updates",       // derselbe Weg wie in den Einstellungen (E133: eigener Bereich)
-  // Ende Block E102-proton
-  // Blöcke der Runde E103 (Bauplan docs/research/e103/SPEC.md 3.3): je Teil einer, Schlüssel mit dem
-  // Vorsatz des Teils; ein Teil ändert nur seinen Block
-  // ================================================================ Block E103-intro (Startanimation „Polarlicht“, P1, 2026-10-24)
-  // Ende Block E103-intro
-  // ================================================================ Block E104-portable (Kern portabel, P3, 2026-10-24)
-  // Ende Block E104-portable
-  // ================================================================ Block E105-setup (Einrichtungs-Assistent, P5, 2026-10-24)
-  // Bildschirme osi-* (screens/osinstall.js): the system installer
+  protonCrumb: "Einstellungen › Updates",
   osiPadBtLine: "Bluetooth: halte Create und die PS-Taste 5 Sekunden, bis die Lichtleiste blinkt, und drücke dann Koppeln.",
   osiPadNoBtLine: "Auf diesem Computer wurde kein Bluetooth gefunden.",
   osiPadUsbLine: "Oder stecke den Controller mit einem USB-Kabel an: er funktioniert sofort.",
@@ -1158,7 +1052,6 @@ export const DE = {
   osiStep_configure: "Sprache, Konto und Dienste einrichten",
   osiStep_bootloader: "Bootloader (GRUB) installieren",
   osiStep_finish: "Abschließen",
-  // Bildschirme setup-* (screens/setup.js), Texte nach Bauplan docs/research/e103/SPEC.md 8.1
   setupName: "Einrichtung",
   setupCrumb: "Einrichtung · Schritt {n} von {total}",
   setupNext: "Weiter",
@@ -1171,12 +1064,10 @@ export const DE = {
   setupInstalledSystem: "Schon auf diesem Gerät (systemweit).",
   setupProgSize: "{prog} · {size}",
   setupApprox: "ca. {size}",
-  // ○ in den Schritten 1 bis 6
   setupLeaveTitle: "Einrichtung verlassen?",
   setupLeaveText: "Deine Auswahl geht verloren. Du kannst später neu beginnen.",
   setupLeaveOk: "Verlassen",
   setupLeaveKeep: "Weiter einrichten",
-  // S1 Willkommen
   setupWelcomeTitle: "Willkommen beim Vorbis OS",
   setupWelcomeSub: "In ein paar Schritten richten wir deine Konsole ein.",
   setupWelcomeText: "Du wählst, wo deine Spiele liegen sollen, welche Shops und Konsolen du nutzen möchtest und welche Apps auf den Startbildschirm kommen. Danach installiert Vorbis OS alles für dich. Du kannst jede Wahl später unter Einstellungen › Vorbis OS › Einrichtung ändern.",
@@ -1206,10 +1097,8 @@ export const DE = {
   setupNetworkPage: "Netzwerk",
   setupCrumbSettings: "Einstellungen",
   setupCrumbNetwork: "Einstellungen › Netzwerk",
-  // D1
   setupLaterTitle: "Später einrichten?",
   setupLaterText: "Du kannst die Einrichtung jederzeit unter Einstellungen › Vorbis OS › Einrichtung starten.",
-  // S2 Spiele-Ort
   setupPlaceTitle: "Wo sollen deine Spiele liegen?",
   setupPlaceText: "Hier installiert Vorbis OS Spiele aus dem Store und legt den Ordner für Emulator-Spiele an. Wähle einen Ort mit viel freiem Platz.",
   setupFreeOf: "{free} frei von {total}",
@@ -1224,10 +1113,8 @@ export const DE = {
   setupEmudeckNew: "Neuer Ordner am gewählten Ort",
   setupEmuFolder: "Ordner für Emulator-Spiele",
   setupEmuFolderHint: "Darin entstehen roms/ und bios/, aufgebaut wie bei EmuDeck.",
-  // S3 Shops
   setupLutris: "Lutris",
   setupLutrisNote: "Deine Lutris-Spiele werden einmal übernommen und starten danach ohne Lutris.",
-  // S4 Konsolen
   setupEmusTitle: "Welche Konsolen möchtest du spielen?",
   setupEmusText: "Die Emulatoren kommen von Flathub. Spiele, BIOS-Dateien und Schlüssel bringst du selbst mit – von deinen eigenen Konsolen und Spielen. Vorbis OS lädt nichts davon herunter.",
   setupRecommended: "Empfohlene Auswahl",
@@ -1244,7 +1131,6 @@ export const DE = {
   setupSelectedEmus: "Ausgewählt: {n} Emulatoren · ca. {size} plus gemeinsame Laufzeiten",
   setupSelectedEmu: "Ausgewählt: 1 Emulator · ca. {size} plus gemeinsame Laufzeiten",
   setupSelectedNone: "Noch kein Emulator ausgewählt.",
-  // S5 Apps
   setupAppsTitle: "Apps für den Fernseher",
   setupAppsText: "Diese Apps erscheinen auf dem Startbildschirm unter Apps bzw. Medien.",
   setupAppHints: {
@@ -1254,7 +1140,6 @@ export const DE = {
   },
   setupBrowser: "Browser",
   setupBuiltIn: "Eingebaut",
-  // S6 Windows-Spiele
   setupToolsTitle: "Windows-Spiele",
   setupToolsText: "Für Spiele aus GOG, Epic und anderen Shops nutzt Vorbis OS Proton – dieselbe Technik, mit der Steam Windows-Spiele startet.",
   setupUmu: "umu-launcher",
@@ -1266,7 +1151,6 @@ export const DE = {
   setupAnd: " und ",
   setupProtonNone: "Keine – später unter Einstellungen › Updates › Proton-Versionen",
   setupProtonHint: "Wird von GitHub geladen und geprüft.",
-  // S7 Zusammenfassung
   setupSummaryTitle: "Bereit zum Installieren",
   setupComputing: "Wird berechnet …",
   setupFolders: "Ordner",
@@ -1288,12 +1172,10 @@ export const DE = {
   setupNothing: "Nichts zu laden. Vorbis OS legt nur die Ordner an.",
   setupSummaryHint: "Die Installation läuft auch weiter, wenn du zum Home gehst. Die Konsole bleibt so lange wach.",
   setupInstall: "Installieren",
-  // D3
   setupOfflineTitle: "Keine Verbindung",
   setupOfflineText: "Flathub ist gerade nicht erreichbar. Prüfe die Verbindung unter Einstellungen › Netzwerk und versuche es dann noch einmal.",
   setupRetry: "Erneut versuchen",
   setupNetwork: "Netzwerk",
-  // S8 Installieren
   setupProgressTitle: "Wird installiert …",
   setupProgressSub: "{done} von {total} fertig",
   setupProgressEta: "{done} von {total} fertig · noch etwa {t}",
@@ -1309,17 +1191,14 @@ export const DE = {
   setupBackground: "Im Hintergrund weiter",
   setupBackgroundToast: "Die Einrichtung läuft weiter. Den Fortschritt siehst du im Control Center unter Downloads.",
   setupCancel: "Abbrechen",
-  // D2 (auch Control Center › Downloads, overlay/panels.js)
   setupCancelTitle: "Installation abbrechen?",
   setupCancelText: "Was schon fertig ist, bleibt installiert. Den Rest kannst du später unter Einstellungen › Vorbis OS › Einrichtung nachholen.",
   setupCancelOk: "Abbrechen",
   setupCancelKeep: "Weiter installieren",
   setupDlNote: "Einrichtung",
-  // D4
   setupResumeTitle: "Einrichtung unterbrochen",
   setupResumeText: "Die Installation wurde unterbrochen. Fertige Teile bleiben. Jetzt fortsetzen?",
   setupResume: "Fortsetzen",
-  // S9 Fertig
   setupDoneTitle: "Alles bereit",
   setupDonePartial: "Fast fertig",
   setupDoneText: "Lege deine Spiele in diese Ordner. Sie erscheinen dann von selbst in der Bibliothek.",
@@ -1337,16 +1216,13 @@ export const DE = {
   setupTipCores: "RetroArch braucht Kerne: Einstellungen › Spiele › Emulatoren › RetroArch öffnen › Online-Aktualisierung.",
   setupToHome: "Zum Home",
   setupOpenFiles: "Datei-Explorer öffnen",
-  // Kachel einer fehlenden App mit Katalog-Kennung (components/entry-actions.js)
   setupTileInstall: "Installieren",
-  // Systemnamen (Ordner wie bei EmuDeck/ES-DE)
   setupSystems: {
     nes: "NES", snes: "SNES", gb: "Game Boy", gbc: "Game Boy Color", gba: "Game Boy Advance", n64: "Nintendo 64",
     nds: "Nintendo DS", n3ds: "Nintendo 3DS", gc: "GameCube", wii: "Wii", wiiu: "Wii U", switch: "Nintendo Switch",
     psx: "PS1", ps2: "PS2", ps3: "PS3", psp: "PSP", xbox: "Xbox", dreamcast: "Dreamcast", genesis: "Mega Drive",
     mastersystem: "Master System", arcade: "Arcade", scummvm: "ScummVM",
   },
-  // △ Mehr erfahren, je Schritt
   setupMoreText: {
     welcome: "Der Assistent fragt nur, was du nutzen möchtest. Installiert wird erst, wenn du in der Zusammenfassung „Installieren“ wählst. Er braucht kein Kennwort und ändert nichts am System selbst.",
     place: "Am Spiele-Ort legt Vorbis OS Spiele aus dem Store und den Ordner für Emulator-Spiele an. Emulatoren und Apps kommen immer in deinen persönlichen Ordner.",
@@ -1358,8 +1234,6 @@ export const DE = {
     progress: "Die Installation läuft im Hintergrund weiter, auch wenn du zum Home gehst. Abbrechen behält, was schon fertig ist.",
     done: "Neue Spiele in diesen Ordnern erscheinen beim nächsten Einlesen der Bibliothek von selbst. Was dein Systemkennwort braucht (etwa das Touchpad des Controllers), richtest du unter Einstellungen › System › Systemfreigaben ein.",
   },
-  // Ende Block E105-setup
-  // ================================================================ Block E106-backup (Einstellungen sichern und übernehmen, P11, 2026-10-24)
   bkTitle: "Einstellungen sichern und übernehmen",
   bkSub: "Für einen neuen Rechner oder eine Steam Machine.",
   bkNow: "Jetzt sichern",
@@ -1412,14 +1286,9 @@ export const DE = {
   bkRestartDetail: "Dein vorheriger Stand liegt in „{file}“.",
   bkRestartOk: "Neu starten",
   bkRestartLater: "Später",
-  // Ende Block E106-backup
-  // ================================================================ Block E107-timer (Ruhemodus-Timer, P8, 2026-10-24)
-  // Auswahl im Ein/Aus-Menü (Eintrag und Notiz „Noch 42 Min.“ kommen vom Kern, power.py) und Statusleiste
   timerOff: "Aus",
   timerIn: "In {n} Minuten",
   timerLeft: "{n} Min.",
-  // Ende Block E107-timer
-  // ================================================================ Block E108-stats (Spielzeit-Rückblick, P9, 2026-10-24)
   libBtnStats: "Statistik",
   rbTitleWeek: "Deine Woche",
   rbTitleMonth: "Dein Monat",
@@ -1450,10 +1319,6 @@ export const DE = {
   rbHintOpen: "Spielseite",
   rbKeysRange: "L1 R1",
   rbKeysPage: "← →",
-  // Ende Block E108-stats
-  // ================================================================ Block E109-keymap (Tastenbelegung je Spiel, P12, 2026-10-24)
-  // Spieleinstellungen › Controller › „Tastenbelegung“ (nur bei „Als Tastatur und Maus“) und der Unterbildschirm
-  // game-keys (screens/game-settings.js). Ziele nach Lage der Taste (E64), beschriftet nach QWERTZ
   gsKeys: "Tastenbelegung",
   gsKeysHint: "Welche Taste deines Controllers im Spiel welche Taste der Tastatur oder Maus drückt. Die Sticks bleiben W A S D und Maus.",
   gsKeysOwn: "Eigene · {n} geändert",
@@ -1482,7 +1347,6 @@ export const DE = {
   gkButtons: { cross: "Kreuz", circle: "Kreis", square: "Quadrat", triangle: "Dreieck", l1: "L1", r1: "R1", l2: "L2", r2: "R2",
     l3: "L3", r3: "R3", options: "Options", create: "Create", dpad_up: "Steuerkreuz hoch", dpad_down: "Steuerkreuz runter",
     dpad_left: "Steuerkreuz links", dpad_right: "Steuerkreuz rechts" },
-  // Lage der Taste -> Beschriftung auf der deutschen Tastatur: die Lage „y“ heißt dort „Z“, „z“ heißt „Y“
   gkTargets: { a: "A", b: "B", c: "C", d: "D", e: "E", f: "F", g: "G", h: "H", i: "I", j: "J", k: "K", l: "L", m: "M",
     n: "N", o: "O", p: "P", q: "Q", r: "R", s: "S", t: "T", u: "U", v: "V", w: "W", x: "X", y: "Z", z: "Y",
     0: "0", 1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8", 9: "9",
@@ -1491,9 +1355,6 @@ export const DE = {
     up: "Pfeil hoch", down: "Pfeil runter", left: "Pfeil links", right: "Pfeil rechts", mouse_left: "Linke Maustaste",
     mouse_right: "Rechte Maustaste", mouse_middle: "Mittlere Maustaste", wheel_up: "Mausrad hoch", wheel_down: "Mausrad runter",
     none: "Nichts" },
-  // Ende Block E109-keymap
-  // ================================================================ Block E110-cleanup (Platz schaffen, P13, 2026-10-24)
-  // Bildschirm cleanup (screens/cleanup.js) aus storage.cleanupScan; Gruppentitel liefert der Kern (cleanup.TITLES)
   clTitle: "Platz schaffen",
   clScanning: "Wird durchsucht …",
   clFree: "Frei: {list}",
@@ -1531,8 +1392,6 @@ export const DE = {
   clTrashTextParts: "Das Spiel daraus ist schon installiert. Alle {n} Teile des Archivs kommen in den Papierkorb des Systems; im Datei-Explorer unter Papierkorb holst du sie zurück.",
   clTrashOk: "In den Papierkorb",
   clDone: "Erledigt.",
-  // Ende Block E110-cleanup
-  // Block E120-gallery (Mediengalerie und eigener Hintergrund, E120/E121; screens/gallery.js)
   galTitle: "Mediengalerie",
   galTileHint: "Deine Bildschirmfotos",
   galPickTitle: "Hintergrund wählen",
@@ -1571,8 +1430,6 @@ export const DE = {
   galHintFilter: "Filter",
   galHintPage: "Blättern",
   galHintInfo: "Angaben",
-  // Ende Block E120-gallery
-  // Block E123-gameinfo (Abschnitte unter dem Hub, components/hub-sections.js)
   hiAbout: "Über das Spiel",
   hiNoAbout: "Zu diesem Spiel gibt es keine Beschreibung.",
   hiReleased: "Erschienen",
@@ -1582,9 +1439,6 @@ export const DE = {
   hiNewsPatch: "Patch-Notizen",
   hiNewsOpen: "Im Browser öffnen",
   hiNewsNoText: "Diese Meldung hat hier keinen Text. Im Browser steht sie ganz.",
-  // Ende Block E123-gameinfo
-  // Block E124-trophies (Trophäen, Karten unter dem Hub E125, Widget-Leiste E126; components/trophies.js, hub-cards.js,
-  // widgets.js, screens/trophies.js)
   trTitle: "Trophäen",
   trSub: "Aus deinen Steam-Spielen",
   trOf: "{n} von {total}",
@@ -1635,8 +1489,6 @@ export const DE = {
   wgDealsLogin: "Mit Steam-Anmeldung im Store",
   wgRecent: "Zuletzt gespielt",
   wgRecentNone: "Noch nichts gespielt",
-  // Ende Block E124-trophies
-  // Block E127-E130 (Logo je Spiel: components/entry-actions.js, screens/game-settings.js; Videos: screens/boot-videos.js)
   menuLogo: "Logo anpassen",
   logoAdjust: "Logo anpassen",
   logoSave: "Speichern",
@@ -1669,16 +1521,12 @@ export const DE = {
   bvHintChoose: "Verwenden",
   bvHintSort: "Sortierung",
   bvCredit: "Videos der Community von steamdeckrepo.com · Rechte bei den Erstellern",
-  // Ende Block E127-E130
-  // Block E133-updates (Bereich Updates, „Was ist neu“; components/update-notes.js)
   unTitle: "Was ist neu",
   unEmpty: "Zu dieser Fassung sind keine Änderungen verzeichnet.",
   unInstalledTitle: "Vorbis OS {version} ist installiert",
   unInstalledText: "Sieh dir an, was neu ist. Später findest du es unter Einstellungen › Updates › Was ist neu.",
   unShow: "Was ist neu",
   unLater: "Später",
-  // Ende Block E133-updates
-  // Steam sign-in modal (components/steam-login.js)
   acLoginTitle: "Bei Steam anmelden",
   acLoginChoose: "Wie möchtest du dich anmelden?",
   acLoginQr: "QR-Code scannen",
@@ -1695,7 +1543,6 @@ export const DE = {
   acLoginDone: "Angemeldet.",
   acLoginFailedTitle: "Anmeldung nicht möglich",
   acLoginBlocked: "Du kannst das Konto gerade nicht wechseln.",
-  // Steam profile screen (screens/steam-profile.js)
   acProfileTitle: "Steam",
   acStatusOnline: "Online",
   acStatusOffline: "Offline",

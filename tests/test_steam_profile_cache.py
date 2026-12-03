@@ -21,7 +21,7 @@ class RibbonMergeTest(unittest.TestCase):
     def test_a_game_that_did_not_answer_keeps_its_cached_achievements(self):
         old = [{"name": "o1", "game": "A", "time": 500, "icon": ""}, {"name": "o2", "game": "B", "time": 400, "icon": ""}]
         new = [{"name": "n1", "game": "B", "time": 600, "icon": ""}]
-        merged = sp.merge_ribbon(new, {"B"}, old)         # only B answered
+        merged = sp.merge_ribbon(new, {"B"}, old)
         self.assertEqual([r["name"] for r in merged], ["n1", "o1"], "A kept from the cache, B replaced by what it answered")
 
     def test_all_games_answered_means_the_new_list_alone(self):

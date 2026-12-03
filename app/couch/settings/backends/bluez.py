@@ -52,7 +52,6 @@ def valid_adapter_path(path: str) -> bool:
     return bool(_ADAPTER_PATH.match(str(path)))
 
 
-# --- Lesen ------------------------------------------------------------------------------------
 
 def battery_levels(sys_root: str = "/sys/class/power_supply") -> dict[str, dict]:
     """Battery levels by MAC (uppercase). hid_playstation creates
@@ -142,7 +141,7 @@ def adapter_label(path: str, sys_root: str = "/sys") -> str:
     dev = os.path.join(sys_root, "class", "bluetooth", os.path.basename(str(path)), "device")
     d = os.path.realpath(dev) if os.path.exists(dev) else ""
     while d and d not in ("/", os.path.realpath(sys_root)):
-        if os.path.isfile(os.path.join(d, "idVendor")):         # the USB device itself, not the hub
+        if os.path.isfile(os.path.join(d, "idVendor")):
             def read(name: str) -> str:
                 try:
                     with open(os.path.join(d, name), encoding="utf-8", errors="replace") as fh:
@@ -155,7 +154,6 @@ def adapter_label(path: str, sys_root: str = "/sys") -> str:
     return ""
 
 
-# --- einfache Schreibwege als Befehle (laufen durch run_write) ----------------------------------
 
 def cmd_set_powered(adapter_path: str, on: bool) -> list[str]:
     if not valid_adapter_path(adapter_path):
@@ -184,7 +182,6 @@ def cmd_remove(adapter_path: str, device_path: str) -> list[str]:
             "RemoveDevice", "o", device_path]
 
 
-# --- Koppeln ------------------------------------------------------------------------------------
 
 _PAIR_ERRORS = {
     "org.bluez.Error.AuthenticationFailed": "Pairing failed. Put the controller into pairing mode again.",
@@ -220,19 +217,15 @@ class GioBluez:
                                    GLib.VariantType(reply) if reply else None,
                                    Gio.DBusCallFlags.NONE, timeout_ms, None)
 
-    # Lesen
     def managed_objects(self) -> dict:
         r = self._call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects",
                        reply="(a{oa{sa{sv}}})", timeout_ms=3000)
         return r.unpack()[0]
 
-    # SCHREIBT
     def start_discovery(self, adapter_path: str) -> None:
         """Start discovery. It runs until stop_discovery arrives or our bus connection ends."""
         from gi.repository import GLib
         try:
-            # Classic and LE: a DualSense is classic, but Xbox, 8BitDo and other pads advertise over LE. LE beacons do not fill the list:
-            # only devices BlueZ gives the "input-gaming" icon (class of device or appearance) are shown (parse_objects, is_gamepad).
             self._call(adapter_path, "org.bluez.Adapter1", "SetDiscoveryFilter",
                        GLib.Variant("(a{sv})", ({"Transport": GLib.Variant("s", "auto")},)))
             self._call(adapter_path, "org.bluez.Adapter1", "StartDiscovery")
@@ -241,15 +234,13 @@ class GioBluez:
                 return
             raise self._error(e, "Couldn't start the search.") from None
 
-    # SCHREIBT
     def stop_discovery(self, adapter_path: str) -> None:
         from gi.repository import GLib
         try:
             self._call(adapter_path, "org.bluez.Adapter1", "StopDiscovery")
         except GLib.Error:
-            pass     # did not run (any more): no error
+            pass
 
-    # SCHREIBT
     def pair(self, device_path: str, timeout: float = 45.0) -> None:
         """Pair, trust, connect. Raises BluezError with a German sentence.
 
@@ -260,7 +251,7 @@ class GioBluez:
         from gi.repository import Gio, GLib
         conn = self._c()
         ctx = GLib.MainContext.new()
-        ctx.push_thread_default()      # agent calls and answers end up in this context
+        ctx.push_thread_default()
         reg_id = 0
         registered = False
         try:
@@ -280,7 +271,6 @@ class GioBluez:
             try:
                 self._call_wait(ctx, device_path, "org.bluez.Device1", "Connect", None, 20.0)
             except GLib.Error as e:
-                # It is paired; the pad can connect by itself afterwards (PS button).
                 log.info("Connect after pairing: %s", e.message)
         except GLib.Error as e:
             raise self._error(e, "Pairing failed.") from None
@@ -332,7 +322,6 @@ class GioBluez:
                 and args and args[0] == target:
             invocation.return_value(None)
         else:
-            # PIN prompts and foreign devices: reject. Nothing here ever asks for input.
             invocation.return_dbus_error("org.bluez.Error.Rejected", "rejected")
 
     @staticmethod
@@ -347,7 +336,7 @@ class DryBluez:
 
     def __init__(self, inner, record):
         self._inner = inner
-        self._record = record          # fn(text)
+        self._record = record
 
     def managed_objects(self) -> dict:
         return self._inner.managed_objects()

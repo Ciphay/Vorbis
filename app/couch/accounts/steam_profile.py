@@ -18,7 +18,7 @@ RIBBON_MAX = 6
 RECENT_MAX = 6
 ACTIVITY_MAX = 8
 GAMES_FOR_RIBBON = 8
-RIBBON_TIMEOUT_S = 20.0          # the trophy reads may be slow (cold cache, network); the page must not wait longer
+RIBBON_TIMEOUT_S = 20.0
 STATUS = {0: "offline", 1: "online", 2: "busy", 3: "away"}
 _LEVEL = re.compile(r'friendPlayerLevelNum">\s*(\d{1,4})\s*<')
 _COMMUNITY = "https://steamcommunity.com/profiles/%d"
@@ -102,7 +102,7 @@ def save_profile(path: str, profile: dict) -> None:
             json.dump({"saved": time.time(), "profile": profile}, f)
         os.replace(tmp, path)
     except OSError:
-        pass                                # the cache is a nicety
+        pass
 
 
 def build_local(user_me: dict, games: list, history: dict, trophy_summary: dict,

@@ -34,7 +34,7 @@ BODY_BACK = "Your Steam games are loading."
 def probe(exe: str, run: Callable = subprocess.run) -> tuple[str, str]:
     """-> (state, version text). exe "" = missing."""
     if not exe or (os.sep in exe and not os.path.exists(exe)):
-        return MISSING, ""                        # nothing there (a path that is configured but gone counts as missing too)
+        return MISSING, ""
     try:
         done = run([exe, "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=VERSION_TIMEOUT_S)
     except (OSError, subprocess.SubprocessError):
@@ -63,7 +63,7 @@ class AureliaWatch:
     def check(self) -> dict:
         """Looks now (blocking: runs `aurelia --version`); worker thread only."""
         if paths.test_mode() and self._exe is None and not self.find():
-            return self.status()                  # a test run never looks for the real Aurelia
+            return self.status()
         exe = self.find()
         state, version = probe(exe, self._run)
         self._apply(state, exe, version)
@@ -121,7 +121,7 @@ class AureliaWatch:
 
 def extend(wiring: Any) -> None:
     if os.environ.get("COUCH_MODE") == "osinstall":
-        return                                  # the system installer has no Steam games to open: no warning about Aurelia
+        return
     part = AureliaWatch(wiring)
     wiring.aurelia_watch = part
     rpc = wiring.app.rpc

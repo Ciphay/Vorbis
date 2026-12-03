@@ -80,7 +80,7 @@ class Run:
             if i < index:
                 item["state"], item["percent"] = "done", 100
             elif i > index:
-                item["state"], item["percent"] = "waiting", 0      # a step that comes back (the long package list) means the later ones are not done yet
+                item["state"], item["percent"] = "waiting", 0
         item = self.items[index]
         item["percent"] = max(0, min(100, percent))
         item["state"] = "done" if percent >= 100 else "running"

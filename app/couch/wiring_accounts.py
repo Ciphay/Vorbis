@@ -38,7 +38,7 @@ MSG_QR_MISSING = "The QR code can't be drawn here. Sign in with username and pas
 MSG_QR_URL = "That QR code isn't valid."
 LOGIN_SCHEMA = 2
 WEB_TIMEOUT_S = 6.0
-PROFILE_TTL_S = 60.0             # a cached profile younger than this is not refreshed on the next open
+PROFILE_TTL_S = 60.0
 ERRORS = {"invalid_credentials": "The username or password is wrong.", "invalid_guard": "That code isn't right.",
           "cancelled": "The sign-in was cancelled.", "timeout": "The sign-in timed out.", "no-result": "The sign-in stopped.",
           "network": "No connection to Steam.",
@@ -81,7 +81,6 @@ class AccountsPart:
         self._refresh_lock = threading.Lock()
         self._refreshing = False
 
-    # ------------------------------------------------------------ helpers
     def _binary(self) -> str:
         if self._exe:
             return self._exe
@@ -118,7 +117,6 @@ class AccountsPart:
     def _emit(self, name: str, payload: Any = None) -> None:
         self.app.rpc.emit(name, payload if payload is not None else {})
 
-    # ------------------------------------------------------------ switching
     def can_switch(self) -> dict:
         if self._game_running():
             return {"ok": False, "message": MSG_GAME}
@@ -179,7 +177,7 @@ class AccountsPart:
             self._refresh_library()
         except Exception:  # noqa: BLE001
             _log.exception("Library refresh after the account change")
-        self._drop_profile_cache()              # the cached profile was another account's
+        self._drop_profile_cache()
         self._emit("accounts.steam.profile.changed")
 
     def _avatar_path(self, url: str) -> str:
@@ -229,7 +227,6 @@ class AccountsPart:
             return {"ok": False, "message": MSG_QR_MISSING}
         return {"ok": True, "svg": done.stdout}
 
-    # ------------------------------------------------------------ profile
     def profile(self, params: dict | None = None) -> dict:
         """The page keeps everything it showed with the network: the whole profile (totals, recent games, activity, trophies, level,
         hours) is cached, answered at once, and refreshed behind (event accounts.steam.profile.full). With no cache yet, the local part
@@ -288,7 +285,6 @@ class AccountsPart:
         def items(game_id):
             r = trophies.game({"id": game_id}) if trophies is not None else {}
             if not (r or {}).get("ok"):
-                # no data (offline, slow, not cached) is not "no achievements": the game did not answer, so its cached ones stay
                 raise LookupError("no trophy data for %s" % game_id)
             return ((r or {}).get("steam") or {}).get("items") or []
         if fetch_ribbon:
@@ -351,7 +347,7 @@ def extend(wiring: Any) -> None:
     wiring.accounts_part = part
     folder = avatar_dir()
     os.makedirs(folder, exist_ok=True)
-    paths.add_art_root(folder)              # before the first window: couch://art serves only registered roots
+    paths.add_art_root(folder)
 
     def bg(fn):
         return lambda params: wiring._bg(fn, params or {})

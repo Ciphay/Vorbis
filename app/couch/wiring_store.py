@@ -28,15 +28,14 @@ from .installer import winsetup
 from .store import steam_account, steam_install
 
 _log = log.get("wiring.store")
-OPEN_WAIT_S = 1.5               # opening a game waits at most this long for the update check (it was started when the game was selected)
+OPEN_WAIT_S = 1.5
 ACCOUNT_TTL_S = 120.0
-ERROR_TTL_S = 10.0              # Konto-Abfrage gescheitert (Netz): so bald wieder fragen (E99)
-PURCHASE_WATCH_S = 20 * 60      # how long after "Buy" to check whether the game is now yours
+ERROR_TTL_S = 10.0
+PURCHASE_WATCH_S = 20 * 60
 PURCHASE_STEP_S = 10.0
-MSG_NO_SHOP = "This store isn't available right now."     # store.* with a shop that has no part of its own
+MSG_NO_SHOP = "This store isn't available right now."
 STATES = {"queued": "Waiting",
           "downloading": "Installing …", "cancelling": "Cancelling …", "removing": "Uninstalling …"}
-# Order under Downloads; launcher shops afterwards (E100: itch.io after Epic)
 STORE_ORDER = {"steam": 0, "gog": 1, "epic": 2, "itch": 3}
 
 
@@ -47,7 +46,7 @@ def publish_jobs(app: Any, stores: set, jobs: list) -> None:
     state = app.state
     old = (state.value("store_jobs") or []) if hasattr(state, "value") else []
     merged = [j for j in old if j.get("store") not in stores] + list(jobs)
-    merged.sort(key=lambda j: STORE_ORDER.get(j.get("store"), len(STORE_ORDER)))   # stable: per shop as delivered
+    merged.sort(key=lambda j: STORE_ORDER.get(j.get("store"), len(STORE_ORDER)))
     state.update(store_jobs=merged)
 
 
@@ -128,8 +127,6 @@ def installer_launch(wiring: Any, entry_id: str, title: str, installer: str, det
             proton.prefix_free(prefix, str((spec.env or {}).get("PROTONPATH") or ""), proc_root)
     except LaunchError as e:
         raise winsetup.InstallError(e.message) from e
-    # As with the AppManager (E99): session leftovers removed (SCRUB) and spec.unset including patterns ("LUTRIS_*");
-    # before, it compared literally, and patterns remained
     env = strip_env(dict(os.environ), SCRUB + tuple(spec.unset or ()))
     env.update(spec.env or {})
     try:
@@ -141,7 +138,6 @@ def installer_launch(wiring: Any, entry_id: str, title: str, installer: str, det
     return spec.argv[0], env
 
 
-# ---------------------------------------------------------------- RPC
 def extend(wiring: Any) -> None:
     app = wiring.app
     rpc = app.rpc
@@ -149,18 +145,16 @@ def extend(wiring: Any) -> None:
     if ctx is None:
         from .library.sources import SourceContext
         ctx = SourceContext()
-    # Prices in the user's country and currency, texts in the UI language (config store.country overrides the locale)
     from . import i18n
     steam_store.configure(str(app.config.get("store.country", "") or ""), i18n.language(app.config))
     shop = steam_store.SteamStore(os.path.join(paths.cache_dir(), "store", "steam"))
-    # Com o Aurelia, os downloads passam por ele (sem Steam, sem .acf, sem Xvfb); sem ele, o caminho antigo
     from .store import aurelia_downloads
     downloads = aurelia_downloads.AureliaDownloads(wiring, ctx)
     wiring.store_downloads = downloads
     from .store import steam_updates
     gate = steam_updates.Gate()
     wiring.steam_update_gate = gate
-    wiring.store_publish_jobs = lambda stores, jobs: publish_jobs(app, set(stores), jobs)    # main loop
+    wiring.store_publish_jobs = lambda stores, jobs: publish_jobs(app, set(stores), jobs)
     account = {"at": 0.0, "data": None, "good": None}
     account_lock = threading.Lock()
 
@@ -174,7 +168,6 @@ def extend(wiring: Any) -> None:
         cookies = steam_account.browser_cookies(os.path.join(paths.data_dir(), "browser", "cookies.sqlite"))
         data = steam_account.userdata(cookies)
         if data.get("error") and good is not None:
-            # network briefly gone (E99): the last good state applies, after ERROR_TTL_S it asks again
             data = dict(good, error=True)
         with account_lock:
             account.update(at=time.monotonic(), data=data)
@@ -189,7 +182,6 @@ def extend(wiring: Any) -> None:
         for c in cards:
             appid = int(c["id"])
             m = info.get(appid)
-            # installed = bit 4 as in the library (E99): an open update does not turn it into a download
             c["installed"] = steam_install.present(m)
             c["update_pending"] = steam_install.update_pending(m)
             c["downloading"] = appid in queued or (bool(m) and not c["installed"])
@@ -248,7 +240,6 @@ def extend(wiring: Any) -> None:
             d["deck"] = shop.deck(appid)
             d["protondb"] = shop.protondb(appid)
         except steam_store.NotListed as e:
-            # only if the shop really delivers nothing; without network it stays with the message (E99)
             info = steam_install.manifests(ctx).get(appid)
             if appid not in get_account()["owned"] and not steam_install.present(info):
                 return {"ok": False, "message": str(e)}
@@ -297,18 +288,14 @@ def extend(wiring: Any) -> None:
         info = steam_install.manifests(ctx).get(appid)
         via_aurelia = isinstance(downloads, aurelia_downloads.AureliaDownloads)
         if steam_install.present(info) or (via_aurelia and appid in aurelia_downloads.installed_ids()):
-            # E99: also with an open update; a job for it removed the entry when cancelled
             return {"ok": False, "message": "The game is already installed."
                     + (" Steam will download the update before the next launch." if steam_install.update_pending(info) else "")}
-        # Always ask where to install (no network first): the page opens its menu at once and fills in these disks. Room is
-        # checked only after the choice (below).
         choices = disk_choices(steam_install.libraries(ctx))
         chosen = str((params or {}).get("library") or "")
         if choices and not any(c["path"] == chosen for c in choices):
             return {"ok": False, "needsLibrary": True, "title": str((params or {}).get("title") or ""),
                     "libraries": [{k: c[k] for k in ("path", "free_gb", "label")} for c in choices]}
         acct_data = get_account()
-        # With Aurelia, ownership comes from Aurelia's list, not from the Vorbis browser's cookies
         owned = aurelia_downloads.owned_ids() if via_aurelia else set()
         if via_aurelia and owned:
             acct_data = dict(acct_data, owned=owned, error=None)
@@ -320,19 +307,17 @@ def extend(wiring: Any) -> None:
             d = shop.details(appid)
             name, need = d["title"], float(d.get("size_gb") or 0) * 1e9
         except steam_store.NotListed as e:
-            # Own game that the shop no longer carries (E99): name from appinfo, size unknown
             name, need = steam_install.app_name(ctx, appid), 0.0
             if not name:
                 return {"ok": False, "message": str(e)}
         except steam_store.StoreError as e:
-            return {"ok": False, "message": str(e)}             # network: not without a space check
+            return {"ok": False, "message": str(e)}
         lib = next((c for c in choices if c["path"] == chosen), None) if chosen else None
         if lib is None and choices:
             lib = choices[0]
         if lib is None:
             return {"ok": False, "message": "No Steam library to install into."}
         if need:
-            # What an interrupted download already holds in that library does not need room again
             need = max(0.0, need - steam_install.installed_bytes(lib["path"], appid))
         if need and lib["free"] < need * 1.1:
             return {"ok": False, "message": "Not enough space on %s (%d GB free, %d GB needed)."
@@ -345,7 +330,7 @@ def extend(wiring: Any) -> None:
         appid = _appid(params)
         if appid is None:
             return {"ok": False, "message": "This game doesn't exist."}
-        if wiring.main.call(app.procs.by_entry, "steam:%d" % appid) is not None:     # runs in the worker thread
+        if wiring.main.call(app.procs.by_entry, "steam:%d" % appid) is not None:
             return {"ok": False, "message": "Close the game first to uninstall it."}
         info = install_info(appid)
         if info is None:
@@ -519,7 +504,7 @@ def extend(wiring: Any) -> None:
         from .launch import apps
         from . import steamweb
         if steamweb.is_steam_url(url):
-            steamweb.write_file()               # the Aurelia account goes to the browser (no login); only what is already cached
+            steamweb.write_file()
         running = app.procs.by_entry("app:browser")
         if running is not None:
             try:
@@ -533,23 +518,21 @@ def extend(wiring: Any) -> None:
             return {"ok": True}
         apps.PENDING_OPEN["app:browser"] = (url, time.monotonic(), close_after)
         try:
-            # If something else is in front, the page asks as for every start (needsConfirm, closeOther)
             return app.shell.launch("app:browser", close_other=close_other)
         except Exception as e:  # noqa: BLE001
             apps.PENDING_OPEN.pop("app:browser", None)
             return {"ok": False, "message": getattr(e, "message", str(e))}
 
-    # ------------------------------------------------------------ Kauf beobachten (E71)
-    watching: dict = {}                         # (shop, number) -> end of the watching
+    watching: dict = {}
 
-    extra_owned: dict = {}                      # weitere Shops (wiring_launchers, E94): shop -> fn(pid) -> bool
+    extra_owned: dict = {}
 
     def owned_now(store_id: str, pid: Any) -> bool:
         try:
             if store_id in extra_owned:
                 return bool(extra_owned[store_id](pid))
             return pid in get_account(force=True)["owned"]
-        except Exception as e:                  # network gone: again at the next step
+        except Exception as e:
             _log.debug("Store: ownership of %s %s unknown: %s", store_id, pid, e)
             return False
 
@@ -563,7 +546,7 @@ def extend(wiring: Any) -> None:
             return
         watching[key] = time.monotonic() + PURCHASE_WATCH_S
         if owned_now(store_id, pid):
-            watching.pop(key, None)             # already owned (e.g. only viewed): nothing to do
+            watching.pop(key, None)
             return
         away_since = None
         try:
@@ -571,7 +554,7 @@ def extend(wiring: Any) -> None:
                 time.sleep(PURCHASE_STEP_S)
                 try:
                     running = wiring.main.call(lambda: app.procs.by_entry("app:browser"))
-                except RuntimeError:            # Home is ending
+                except RuntimeError:
                     return
                 if owned_now(store_id, pid):
                     _log.info("Store: %s (%s %s) gekauft", title, store_id, pid)
@@ -584,7 +567,6 @@ def extend(wiring: Any) -> None:
                         rpc.emit("store.owned", {"store": store_id, "id": str(pid)})
                     wiring.main.post(done)
                     return
-                # browser closed (without purchase): keep checking for another minute, then stop
                 away_since = None if running is not None else (away_since or time.monotonic())
                 if away_since and time.monotonic() - away_since > 60:
                     return
@@ -596,7 +578,7 @@ def extend(wiring: Any) -> None:
         if appid is None:
             return {"ok": False, "message": "This game doesn't exist."}
         with account_lock:
-            account["at"] = 0.0                 # ask again after the purchase
+            account["at"] = 0.0
         threading.Thread(target=watch_purchase, args=("steam", appid, str(params.get("title") or "The game")),
                          name="couch-store-kauf", daemon=True).start()
         return open_url("%s/app/%d/" % (steam_store.SHOP, appid), bool(params.get("closeOther")))
@@ -606,9 +588,7 @@ def extend(wiring: Any) -> None:
             account["at"] = 0.0
         return open_url(steam_account.LOGIN, bool((params or {}).get("closeOther")), "steam-login")
 
-    # ------------------------------------------------------------ dispatch by shop
     routes = {
-        # store.search and store.account are gone (E99): the search runs via store.list (E70)
         "store.front": ({"steam": steam_front}, True),
         "store.list": ({"steam": steam_list}, True),
         "store.item": ({"steam": steam_item}, True),
@@ -638,7 +618,7 @@ def extend(wiring: Any) -> None:
         rpc.register(name, route(fns, in_bg))
     wiring.store_routes = {name: fns for name, (fns, _bg) in routes.items()}
     wiring.store_open_url = open_url
-    wiring.store_steam_account = get_account    # E122: wishlist (wiring_wishlist.py), call in the worker thread
+    wiring.store_steam_account = get_account
     wiring.store_watch_purchase = watch_purchase
     wiring.store_extra_owned = extra_owned
 
@@ -649,7 +629,7 @@ def extend(wiring: Any) -> None:
         ten Steam top sellers, a different one each day. The real address comes from GetItems (newer
         games: subfolder with a check ID). Remembered for the day. {ok, hero, title}."""
         if paths.test_mode():
-            return {"ok": False}                # no real network in check mode (images from the Steam CDN)
+            return {"ok": False}
         day = int(time.time() // 86400)
         if art_memo.get("day") == day:
             return art_memo["result"]
@@ -674,7 +654,7 @@ def extend(wiring: Any) -> None:
         e.g. special offers"): the strongest deal at Steam; at most four.
         Every source may be missing. {ok, cards: [{store, id, title, image, label, value, card}]}."""
         if paths.test_mode():
-            return {"ok": True, "cards": []}    # no real network in check mode
+            return {"ok": True, "cards": []}
         now = time.time()
         if cards_memo.get("at", 0) > now - 1800:
             return cards_memo["result"]
@@ -685,7 +665,6 @@ def extend(wiring: Any) -> None:
                 out.append({"store": c["store"], "id": str(c["id"]), "title": str(c.get("title") or ""),
                             "image": c["image"], "label": label, "value": value, "card": c})
         def best(items: list) -> dict | None:
-            # strongest discount among the first twenty (the lists are sorted by popularity)
             deals = [c for c in items[:20] if int(c.get("discount") or 0) > 0 and c.get("price")]
             return max(deals, key=lambda c: int(c["discount"])) if deals else None
         try:
@@ -708,10 +687,9 @@ def extend(wiring: Any) -> None:
         return None
     wiring.busy_checks.append(jobs_busy)
     wiring.shutdown_hooks.append(downloads.stop)
-    if downloads.queue:                         # jobs from before the restart
+    if downloads.queue:
         wiring.after_ready.append(downloads.start)
     if downloads.queue:
-        # Installations from before the reopening already appear on the first screen (bar in Home and on the game page)
         try:
             downloads.publish()
         except Exception:

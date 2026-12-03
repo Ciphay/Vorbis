@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 GIB = 1 << 30
 MIB = 1 << 20
-MIN_DISK = 40 * GIB                    # smallest place for the system, the games come on top
+MIN_DISK = 40 * GIB
 
 EFI_SYSTEM = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
 MS_BASIC = "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7"
@@ -65,7 +65,7 @@ def parse_lsblk(text: str) -> list[dict]:
             m = _mounts(child)
             mounts += m
             for grand in child.get("children") or []:
-                mounts += _mounts(grand)            # LVM, crypt and the like below the partition
+                mounts += _mounts(grand)
             parts.append({
                 "name": child.get("name"), "path": child.get("path"),
                 "start": _int(child.get("start")) * sector, "size": _int(child.get("size")),

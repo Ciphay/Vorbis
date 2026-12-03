@@ -5,7 +5,6 @@ import json
 
 GIB = 1 << 30
 
-# lsblk --json --bytes of three disks: a laptop SSD with Windows and free space, an empty SATA disk, the USB stick of the installer
 FAKE_LSBLK = {"blockdevices": [
     {"name": "nvme0n1", "path": "/dev/nvme0n1", "size": 1000 * GIB, "type": "disk", "pttype": "gpt", "model": "Samsung SSD 980 1TB",
      "tran": "nvme", "rm": False, "ro": False, "mountpoints": [None], "log-sec": 512, "children": [

@@ -51,8 +51,6 @@ def request_path(arg: str) -> str:
 def ntfs_info(device: str) -> None:
     if not DEVICE.match(device):
         fail("bad device")
-    # No --force: ntfsresize then refuses a volume that Windows left hibernated (Fast Startup) or marked for a check, and resizing such a
-    # volume would corrupt it. The interface says "shut Windows down completely" when this answers no.
     done = subprocess.run(["ntfsresize", "--info", "--no-progress-bar", device], capture_output=True, text=True)
     m = re.search(r"You might resize at (\d+) bytes", done.stdout + done.stderr)
     say(json.dumps({"ok": bool(m), "resizable": int(m.group(1)) if m else 0}))
@@ -76,7 +74,6 @@ def shrink(info: dict, disk: str) -> None:
 def run_archinstall(config: str, creds: str, total: int) -> None:
     cmd = ["archinstall", "--config", config, "--creds", creds, "--silent", "--skip-ntp", "--skip-wkd", "--skip-version-check",
            "--skip-wifi-check"]
-    # Unbuffered: a Python that writes to a pipe holds its output back in blocks, and the progress would come in jumps (and late)
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
                             env={**os.environ, "PYTHONUNBUFFERED": "1"})
     current, seen = "partition", 0
@@ -89,9 +86,6 @@ def run_archinstall(config: str, creds: str, total: int) -> None:
     big_install = False
     for line in proc.stdout:
         text = line.rstrip()
-        # archinstall installs twice: the base first, and at the end the long list (desktop, games, drivers: most of the time and of the
-        # download). That list is "the packages" for the person waiting, so the progress goes back to that step for it, instead of standing
-        # still on "bootloader" for a quarter of an hour.
         m_list = re.search(r"Installing packages: \[(.*)\]", text)
         if m_list and not big_install and m_list.group(1).count(",") >= 25:
             big_install = True
@@ -139,7 +133,7 @@ def clean_target() -> None:
 
 
 def install(path: str) -> None:
-    os.chdir("/")           # archinstall mounts the new system on /mnt: a working folder under it would be hidden and its getcwd() would fail
+    os.chdir("/")
     req = json.load(open(request_path(path)))
     config, creds = req["config"], req["creds"]
     for f in (config, creds):
@@ -148,8 +142,6 @@ def install(path: str) -> None:
     if req.get("shrink"):
         step("partition", 0)
         shrink(req["shrink"], req["disk"])
-    # A download that fails halfway is the one failure that is nobody's fault and goes away by itself. When the whole disk is erased anyway, a
-    # new attempt starts from an empty disk; with a dual boot it does not (the partitions of the first attempt would be in the way).
     attempts = 3 if req.get("wipe") else 1
     for number in range(1, attempts + 1):
         try:

@@ -1,13 +1,3 @@
-// On-screen keyboard (07 section 6.3): German layout (QWERTZ with umlauts and ß), layer
-// for digits and symbols, shift once or locked.
-//   purpose "field": text is produced here (field with caret), “Done” delivers osk.done {text}
-//   purpose "app":   every character goes immediately via osk.type / osk.key to the foreground app
-//   secret           password: the field shows dots, "Kennwort anzeigen" (eye, R3) reveals it
-//   learn: false     suggestions yes, but remember nothing (text editor, E99: files also contain passwords)
-// Pad: Cross = key, Square = delete, Triangle = space, L2 = shift (twice = locked),
-// L3 = symbol layer, L1/R1 = caret, R2 or Options = Done, Circle = close without accepting,
-// R3 = accept the first word suggestion (password: show password). Suggestions: bar above the keys
-// (core/predict.js), never for passwords; learning happens only from Vorbis OS's own fields.
 import { h, icon, setIcon } from "../core/dom.js";
 import { notify } from "../core/bridge.js";
 import { nav } from "../core/nav.js";
@@ -22,7 +12,6 @@ const LETTERS_DE = [
   ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ö", "ä"],
   ["y", "x", "c", "v", "b", "n", "m", ",", "."],
 ];
-// English (2026-10-25): QWERTY, instead of the umlauts frequent characters of addresses and names
 const LETTERS_EN = [
   ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-"],
   ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "@"],
@@ -42,8 +31,6 @@ const DOT = "•";
 export function createOsk(params, api) {
   const purpose = params.purpose === "field" ? "field" : "app";
   const titleText = String(params.title || "");
-  // Hidden only via params.secret (the core passes it through, shell.osk_open); the invisible
-  // character before the title no longer exists since E99
   const secret = purpose === "field" && params.secret === true;
   const learnWords = !secret && params.learn !== false;
   const state = { shift: 0, symbols: false, text: String(params.initial || ""), caret: 0, reveal: false };
@@ -59,14 +46,12 @@ export function createOsk(params, api) {
     field,
     secret ? null : suggBox,
     keysBox);
-  // For input to an app the keyboard only knows what it typed itself: the word in progress
   let appWord = "";
   let keyRows = [];
   let suggKeys = [];
   let suggWords = [];
-  // Own field: the page behind it is dimmed (overlay.css .osk-view.is-field)
   const el = h("div.osk-view" + (purpose === "field" ? ".is-field" : ""), panel);
-  let grid = [];                 // rows of key elements, for movement with wrap-around
+  let grid = [];
 
   if (eye) eye.addEventListener("press", (e) => { e.detail.sound = null; toggleReveal(); });
 
@@ -83,8 +68,6 @@ export function createOsk(params, api) {
     return node;
   }
 
-  // Brief mark on a key that was just used (also when a pad button did it); looked up again by id
-  // because a layer change builds the keys anew
   const hitTimers = new Map();
   function hit(id) {
     if (!id) return;
@@ -96,7 +79,6 @@ export function createOsk(params, api) {
   }
 
   function build() {
-    // Focus stays at the same place of the grid, even when the layer changes
     let pos = null;
     if (nav.current && keysBox.contains(nav.current)) {
       const r = grid.findIndex((row) => row.includes(nav.current));
@@ -123,12 +105,10 @@ export function createOsk(params, api) {
     if (pos) nav.focus(grid[pos[0]][Math.min(pos[1], grid[pos[0]].length - 1)]);
   }
 
-  // The eye in the field and the suggestions are the topmost "rows": Up from the digits leads there
   function setGrid() {
     grid = [...(eye ? [[eye]] : []), ...(suggKeys.length ? [suggKeys] : []), ...keyRows];
   }
 
-  // ---------------------------------------------------------------- Suggestions
   function currentWord() {
     if (purpose === "app") return appWord;
     const m = state.text.slice(0, state.caret).match(/\S+$/);
@@ -164,12 +144,10 @@ export function createOsk(params, api) {
     const head = state.text.slice(0, state.caret);
     const tail = state.text.slice(state.caret);
     const hide = secret && !state.reveal;
-    // One dot per character (not per code unit)
     before.textContent = hide ? DOT.repeat([...head].length) : head;
     afterCaret.textContent = hide ? DOT.repeat([...tail].length) : tail;
   }
 
-  // ---------------------------------------------------------------- Eingabe
   function type(text) {
     sound.play("focus");
     if (purpose === "app") {
@@ -179,7 +157,6 @@ export function createOsk(params, api) {
     state.text = state.text.slice(0, state.caret) + text + state.text.slice(state.caret);
     state.caret += text.length;
     paintField();
-    // A one-time shift applies to exactly one character
     if (state.shift === 1) { state.shift = 0; build(); }
     refreshSuggestions();
   }
@@ -190,7 +167,6 @@ export function createOsk(params, api) {
       appWord = [...appWord].slice(0, -1).join("");
     }
     if (state.caret === 0) { if (purpose === "app") refreshSuggestions(); else sound.play("edge"); return; }
-    // delete whole characters, even if they consist of two code units
     const head = [...state.text.slice(0, state.caret)];
     const removed = head.pop();
     state.text = head.join("") + state.text.slice(state.caret);
@@ -201,10 +177,9 @@ export function createOsk(params, api) {
   function moveCaret(delta) {
     if (purpose === "app") {
       notify("osk.key", { name: delta < 0 ? "Left" : "Right" });
-      appWord = "";                       // the caret is somewhere else now: no word known any more
+      appWord = "";
     }
     const chars = [...state.text];
-    // Schreibmarke in ganzen Zeichen bewegen
     let index = [...state.text.slice(0, state.caret)].length + delta;
     if (index < 0 || index > chars.length) { sound.play("edge"); return; }
     index = Math.max(0, Math.min(chars.length, index));
@@ -227,7 +202,7 @@ export function createOsk(params, api) {
     sound.play("select");
     if (purpose === "app") {
       notify("osk.key", { name: "Return" });
-      state.text = ""; state.caret = 0; paintField();       // the mirror starts over with the next line
+      state.text = ""; state.caret = 0; paintField();
     } else {
       if (learnWords) learn(state.text);
       notify("osk.done", { text: state.text });
@@ -243,7 +218,6 @@ export function createOsk(params, api) {
     else if (choice) { notify("osk.key", { name: choice }); appWord = ""; refreshSuggestions(); }
   }
 
-  // ---------------------------------------------------------------- Movement: within the row with wrap-around
   panel.addEventListener("nav-move", (e) => {
     const cur = e.target.closest(".key, .osk-eye");
     const r = grid.findIndex((row) => row.includes(cur));
@@ -257,7 +231,6 @@ export function createOsk(params, api) {
     else {
       const nr = r + (dir === "down" ? 1 : -1);
       if (nr < 0 || nr >= grid.length) { sound.play("edge"); return; }
-      // the key whose center is closest to its own
       const box = cur.getBoundingClientRect();
       const x = box.left + box.width / 2;
       let best = Infinity;
@@ -290,9 +263,6 @@ export function createOsk(params, api) {
     }
   }
 
-  // The physical keyboard types into the field (the pad needs the keys on the screen, a keyboard does not): letters, digits and symbols are
-  // typed as they are, Backspace deletes, and once something was typed, Enter is "Done". The arrow keys and the mouse give the keys on the
-  // screen back to Enter. Captured before main.js turns the keys into pad buttons (q, e, o, p ... would otherwise be buttons, not letters).
   let typedByKeyboard = false;
   function physicalKey(e) {
     if (!el.isConnected) { window.removeEventListener("keydown", physicalKey, true); return; }
@@ -317,7 +287,6 @@ export function createOsk(params, api) {
 
   build();
   paintField();
-  // Start on "g": middle of the keyboard, short paths in all directions
   keyRows[2][4].setAttribute("data-focus-default", "");
   if (!secret) loadWords().then(refreshSuggestions);
   return { el, onPad, get text() { return state.text; } };
