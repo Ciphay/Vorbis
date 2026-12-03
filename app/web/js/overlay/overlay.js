@@ -40,14 +40,17 @@ function remove(item, animate) {
 // The page closed a view on its own: tell Python as soon as it has faded
 // out. With the name and the serial number from overlay.open: if the message is already
 // on its way while Python reopens a view of the same name (PS twice in quick
-// succession), it closes only the old one. And not at all if the page is meanwhile already
-// showing the next view.
+// succession), it closes only the old one.
 function closedByPage(name, serial) {
+  console.info("OVTRACE page closedByPage " + name + " serial=" + serial);
   notify("overlay.closing", { ms: 180 });          // the core fades out the blur together with the animation
-  after("--t-overlay-out", () => { if (!top()) notify("overlay.close", { view: name, serial }); });
+  // Always reported, also with another view below (the Control Center closed over Settings): the core answers by showing the one below
+  // again. A late report is harmless: the core only closes its top view when the name and the serial number match.
+  after("--t-overlay-out", () => { notify("overlay.close", { view: name, serial }); });
 }
 
 function open(name, params = {}, serial = null) {
+  console.info("OVTRACE page open " + name + " serial=" + serial + " stack=" + stack.map((i) => i.name).join(","));
   const make = VIEWS[name];
   if (!make) { console.error("overlay.open: unknown view " + name); return; }
   const key = JSON.stringify(params || {});
@@ -100,6 +103,7 @@ function open(name, params = {}, serial = null) {
 }
 
 function closeFromCore() {
+  console.info("OVTRACE page closeFromCore stack=" + stack.map((i) => i.name).join(","));
   // The core closed every view (it may have dropped several at once): the topmost fades out, the ones below go at once
   const shown = top();
   for (const item of [...stack].reverse()) remove(item, item === shown);

@@ -797,6 +797,7 @@ class Shell:
             ui = getattr(self.app, "ui", None)
             if ui is not None:
                 ui.web_show(self._web.get("view") in (None, view))
+        _log.info("OVTRACE open %s serial=%s views=%s", view.name, view.serial, [v.name for v in self._views])
         self.rpc.emit("overlay.open", {"view": view.name, "params": view.params,
                                        "serial": view.serial}, target="overlay")
 
@@ -813,6 +814,7 @@ class Shell:
         if not views:
             return
         old_top = self._top()
+        _log.info("OVTRACE remove %s hold=%s (views before: %s)", [v.name for v in views], hold, [v.name for v in self._views])
         for view in views:
             if view not in self._views:
                 continue
@@ -864,6 +866,7 @@ class Shell:
         """RPC overlay.close: the page reports that it is done. It names the name and
         sequence number of the view: a late report for an already closed
         view must not close a same-named view that has meanwhile been newly opened."""
+        _log.info("OVTRACE page_closed %s serial=%s views=%s hold=%s", name, serial, [v.name for v in self._views], self._hold_mode)
         if not self._views and self._hold_mode is not None:
             self._end_hold()            # answer to our overlay.close: hide window now
             self._apply()
