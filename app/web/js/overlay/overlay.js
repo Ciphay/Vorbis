@@ -113,6 +113,8 @@ export function init(el) {
   on("ps", (p) => {
     const item = top();
     if (!item || endingShown()) return;           // the "shutting down" panel blocks input
+    // A short PS over a screen (Settings …) is the core's: it opens the Control Center in its place; closing the screen here would race it
+    if (item.name === "screens" && p.kind === "short") return;
     if (item.view.onPs) item.view.onPs(p);
     else if (p.kind === "short" || p.kind === "long") {
       // PS closes whatever is open (a long PS then takes Python to Home)

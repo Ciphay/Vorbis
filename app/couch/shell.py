@@ -1211,6 +1211,11 @@ class Shell:
 
     def _ps_short(self) -> None:
         top = self._top()
+        if top is not None and top.name == "screens":
+            # A screen that the Control Center opened (Settings …): opening it dropped the Control Center, so closing the screen would leave
+            # nothing. PS over it brings the Control Center back (it replaces the screen).
+            self.open_control_center()
+            return
         if top is not None and top.takes_input:
             self.close_view(top)                    # PS closes whatever is open (prompt = default)
             return
